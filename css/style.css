@@ -2601,7 +2601,7 @@ details p {
     padding:11px 8px calc(10px + env(safe-area-inset-bottom))
   }
   .bottom-nav button {
-    width:20%;
+    width:16.6667%;
     display:flex;
     flex-direction:column;
     align-items:center;
@@ -2609,7 +2609,7 @@ details p {
     color:#777b85;
     font-size:10px;
     line-height:1.4;
-    padding:0 5px
+    padding:0 2px
   }
   .bottom-nav svg {
     height:21px;
