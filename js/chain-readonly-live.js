@@ -2,6 +2,7 @@ import { ethers } from "https://cdn.jsdelivr.net/npm/ethers@6.13.4/+esm";
 
 const CONFIG = {
   chainId: 97n,
+  readRpc: "https://rpc.ankr.com/bsc_testnet_chapel/79933c434b129746bce3bab41e14839cdf840acbf4c1db40b2a3db882cc243c7",
   vault: "0xdE6d68eFada95007FC6BC6D56122ceE22538af6b",
   manager: "0x5cef55D4Fa075A477DBD073c2fECA045fFc99cb5",
   token: "0xeebe7ada626d858d794dcc7e265bbd7d400b7777"
@@ -142,6 +143,7 @@ function updatePoolCountdown() {
 
 
 let provider = null;
+const readProvider = new ethers.JsonRpcProvider(CONFIG.readRpc, undefined, { batchMaxCount: 1 });
 let account = "";
 let chainData = null;
 let readRequestId = 0;
@@ -604,7 +606,7 @@ async function renderLockBuybackProgress(manager, renderAccount) {
   card.textContent = "正在读取全网回购进度…";
   try {
     const buybackAddress = await manager.buybackExecutor();
-    const buyback = new ethers.Contract(buybackAddress, BUYBACK_ABI, provider);
+    const buyback = new ethers.Contract(buybackAddress, BUYBACK_ABI, readProvider);
     const [pending, threshold, fallbackDelay, queueIndex, immediatePending, fallbackPending, feeTankReady, feeTankRefilling] = await Promise.all([
       buyback.pendingUserBuybackBNB(),
       buyback.USER_BUYBACK_TRIGGER_THRESHOLD(),
@@ -653,7 +655,7 @@ async function renderLockBuybackProgress(manager, renderAccount) {
     if (pending > 0n) {
       const firstOrder = await buyback.userBuybackQueue(queueIndex);
       const fundedAt = await buyback.userBuybackFundedAt(firstOrder);
-      const block = await provider.getBlock("latest");
+      const block = await readProvider.getBlock("latest");
       if (renderAccount !== account || !block) return;
       const availableAt = Number(fundedAt + fallbackDelay);
       const remaining = availableAt - block.timestamp;
@@ -681,7 +683,7 @@ async function loadLockOrderPage(forceRefresh = false) {
   if (statusElement) statusElement.textContent = "正在读取我的批次…";
 
   try {
-    const manager = new ethers.Contract(CONFIG.manager, MANAGER_ABI, provider);
+    const manager = new ethers.Contract(CONFIG.manager, MANAGER_ABI, readProvider);
     await renderLockBuybackProgress(manager, requestedAccount);
     if (forceRefresh || lockOrderTotal === null) {
       const summary = await manager.userOrderPage(requestedAccount, 0, 1);
@@ -750,7 +752,7 @@ async function renderLockOrderPage() {
     return;
   }
   list.textContent = "正在读取本页锁仓状态…";
-  const vault = new ethers.Contract(CONFIG.vault, VAULT_ABI, provider);
+  const vault = new ethers.Contract(CONFIG.vault, VAULT_ABI, readProvider);
   const rows = await Promise.all(ids.map(async (orderId) => {
     try {
       const status = await vault.buybackOrderStatus(orderId);
@@ -1147,7 +1149,7 @@ async function claimWorldPoolBNBBatch() {
     }
 
     const vault = new ethers.Contract(CONFIG.vault, VAULT_ABI, signer);
-    const block = await provider.getBlock("latest");
+    const block = await readProvider.getBlock("latest");
     const currentEpoch = BigInt(Math.floor((block.timestamp + 8 * 60 * 60) / (12 * 60 * 60)));
     const latestClosedEpoch = currentEpoch > 0n ? currentEpoch - 1n : currentEpoch;
     if (chainData.pools.some((pool) => pool.epoch !== latestClosedEpoch)) {
@@ -1702,7 +1704,7 @@ async function scanRecentFounderDays() {
   if (scanButton) scanButton.disabled = true;
   if (results) results.replaceChildren();
   text("#founder-scan-status", `正在扫描最近 ${days.length} 个已结束日期…`);
-  const vault = new ethers.Contract(CONFIG.vault, VAULT_ABI, provider);
+  const vault = new ethers.Contract(CONFIG.vault, VAULT_ABI, readProvider);
   const claimableDays = [];
   let failed = 0;
   let completed = 0;
@@ -1769,7 +1771,7 @@ async function lookupFounderDay() {
   if (claimButton) claimButton.hidden = true;
   text("#founder-day-status", "正在读取该日链上结算状态…");
   try {
-    const vault = new ethers.Contract(CONFIG.vault, VAULT_ABI, provider);
+    const vault = new ethers.Contract(CONFIG.vault, VAULT_ABI, readProvider);
     const status = await vault.founderStatus(account, day);
     if (!status.settled) {
       text("#founder-day-status", `${beijingFounderPeriod(dateValue)}：该日尚未完成链上结算，暂不可领取。`);
@@ -2026,7 +2028,7 @@ async function purchaseNextLevel() {
     if (currentLevel === 0) {
       referrerCode = BigInt(rawCode);
       if (referrerCode !== 0n) {
-        const manager = new ethers.Contract(CONFIG.manager, MANAGER_ABI, provider);
+        const manager = new ethers.Contract(CONFIG.manager, MANAGER_ABI, readProvider);
         const referrer = await manager.userByInviteCode(referrerCode);
         if (referrer === ethers.ZeroAddress || referrer.toLowerCase() === account.toLowerCase()) {
           throw new Error("邀请码无效，或不能使用自己的邀请码。");
@@ -2360,20 +2362,23 @@ async function refreshChainData() {
       return;
     }
 
+    const readNetwork = await readProvider.getNetwork();
+    if (readNetwork.chainId !== CONFIG.chainId) throw new Error("读取节点网络不匹配，请检查 RPC 配置。");
     const code = await Promise.all([
-      provider.getCode(CONFIG.vault),
-      provider.getCode(CONFIG.manager),
-      provider.getCode(CONFIG.token)
+      readProvider.getCode(CONFIG.vault),
+      readProvider.getCode(CONFIG.manager),
+      readProvider.getCode(CONFIG.token)
     ]);
     if (code.some((item) => item === "0x")) {
       throw new Error("Vault、Manager 或 Token 地址没有合约代码，请核对测试网部署地址。");
     }
 
-    const vault = new ethers.Contract(CONFIG.vault, VAULT_ABI, provider);
-    const manager = new ethers.Contract(CONFIG.manager, MANAGER_ABI, provider);
-    const token = new ethers.Contract(CONFIG.token, TOKEN_ABI, provider);
+    const vault = new ethers.Contract(CONFIG.vault, VAULT_ABI, readProvider);
+    const manager = new ethers.Contract(CONFIG.manager, MANAGER_ABI, readProvider);
+    const token = new ethers.Contract(CONFIG.token, TOKEN_ABI, readProvider);
 
-    const block = await provider.getBlock("latest");
+    const block = await readProvider.getBlock("latest");
+    if (!block) throw new Error("读取节点未返回最新区块，请刷新重试。");
     const founderDay = BigInt(Math.floor(block.timestamp / 86400));
     const currentEpoch = BigInt(Math.floor((block.timestamp + 8 * 60 * 60) / (12 * 60 * 60)));
     const lastClosedEpoch = currentEpoch > 0n ? currentEpoch - 1n : currentEpoch;
@@ -2447,8 +2452,8 @@ async function refreshChainData() {
     let treasury = { readable: false };
     try {
       const [prizeAddress, rewardsAddress] = await Promise.all([vault.prizePool(), vault.rewardDistributor()]);
-      const prize = new ethers.Contract(prizeAddress, SETTLEMENT_POOL_ABI, provider);
-      const rewardsContract = new ethers.Contract(rewardsAddress, SETTLEMENT_REWARDS_ABI, provider);
+      const prize = new ethers.Contract(prizeAddress, SETTLEMENT_POOL_ABI, readProvider);
+      const rewardsContract = new ethers.Contract(rewardsAddress, SETTLEMENT_REWARDS_ABI, readProvider);
       const [nextBNBEpoch, nextTokenEpoch, nextFounderDay] = await Promise.all([
         prize.nextEpochToSettle(), prize.nextTokenEpochToSettle(), rewardsContract.nextFounderDayToSettle()
       ]);
@@ -2464,8 +2469,8 @@ async function refreshChainData() {
       const [prizeAddress, rewardsAddress, pendingTax] = await Promise.all([
         vault.prizePool(), vault.rewardDistributor(), vault.totalPendingTax()
       ]);
-      const prize = new ethers.Contract(prizeAddress, SETTLEMENT_POOL_ABI, provider);
-      const rewardsContract = new ethers.Contract(rewardsAddress, SETTLEMENT_REWARDS_ABI, provider);
+      const prize = new ethers.Contract(prizeAddress, SETTLEMENT_POOL_ABI, readProvider);
+      const rewardsContract = new ethers.Contract(rewardsAddress, SETTLEMENT_REWARDS_ABI, readProvider);
       let taxScan = {
         batch: null,
         scanLimited: false,
