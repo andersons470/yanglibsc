@@ -1000,7 +1000,7 @@ main {
 .countdown {
   font-family:Arial, sans-serif;
   font-size:29px;
-  color:#e1cc99;
+  color:#303744;
   letter-spacing:.015em;
   line-height:1.6;
   display:block
@@ -1510,8 +1510,8 @@ main {
   border-bottom:2px solid transparent
 }
 .filter-tabs button.active {
-  border-color:#dfbd6e;
-  color:#e8cb8b
+  border-color:#f0b90b;
+  color:#594300
 }
 .reward-record {
   display:flex;
@@ -2669,10 +2669,10 @@ details p {
     width:21px
   }
   .bottom-nav button.active {
-    color:#785b1b;
+    color:#2c250b;
     font-weight:600;
-    background:linear-gradient(180deg,#f1e6c8 0%,#fbf8ef 100%);
-    box-shadow:inset 0 0 0 1px #d7c28d;
+    background:#f0b90b;
+    box-shadow:inset 0 0 0 1px #d3a100;
     border-radius:8px
   }
   .bottom-nav button.active svg { stroke-width:2 }
@@ -3859,7 +3859,7 @@ details p {
   --muted:#707783;
   --gold:#856522;
   --silver:#687383;
-  --gold-bg:linear-gradient(115deg,#fffdf7,#f5ecd2)
+  --gold-bg:#f0b90b
 }
 body {
   position:relative;
@@ -3867,59 +3867,12 @@ body {
   background:#f5f6f8;
   color:var(--text)
 }
-body::before,
-body::after {
-  content:"";
-  position:fixed;
-  inset:0;
-  z-index:-1;
-  pointer-events:none;
-  will-change:transform,background-position
-}
-body::before {
-  background:
-    radial-gradient(ellipse 38% 44% at 18% 28%,rgba(132,174,225,.58),transparent 72%),
-    radial-gradient(ellipse 42% 40% at 82% 30%,rgba(235,197,105,.5),transparent 70%),
-    radial-gradient(ellipse 48% 42% at 62% 82%,rgba(151,184,226,.52),transparent 72%),
-    radial-gradient(ellipse 36% 38% at 12% 82%,rgba(242,213,145,.42),transparent 70%),
-    radial-gradient(ellipse 36% 42% at 48% 18%,rgba(183,163,224,.42),transparent 72%),
-    radial-gradient(ellipse 42% 38% at 88% 78%,rgba(130,202,194,.4),transparent 72%);
-  background-size:145% 150%,145% 150%,145% 150%,145% 150%,145% 150%,145% 150%;
-  filter:blur(18px) saturate(1.2) hue-rotate(-8deg);
-  opacity:.98;
-  animation:water-color-drift 7s ease-in-out infinite alternate,
-    water-color-shift 11s ease-in-out infinite alternate
-}
-body::after {
-  opacity:.34;
-  filter:blur(5px);
-  background:
-    radial-gradient(ellipse 72% 34% at 50% 48%,transparent 48%,rgba(255,255,255,.58) 50%,transparent 54%),
-    repeating-radial-gradient(ellipse 58% 24% at 28% 34%,transparent 0 38px,rgba(255,255,255,.48) 41px 44px,transparent 48px 88px),
-    repeating-radial-gradient(ellipse 60% 26% at 76% 70%,transparent 0 46px,rgba(202,172,105,.34) 49px 52px,transparent 56px 102px);
-  background-size:150% 130%,135% 155%,145% 145%;
-  animation:water-ripple-drift 8s ease-in-out infinite alternate
-}
-@keyframes water-color-drift {
-  0% { transform:translate3d(-3.5%, -2.5%, 0) scale(1); background-position:4% 10%,100% 0%,15% 100%,0% 80%,72% 0%,100% 100% }
-  50% { transform:translate3d(2%, 3%, 0) scale(1.035); background-position:52% 48%,48% 52%,65% 35%,44% 48%,25% 72%,72% 22% }
-  100% { transform:translate3d(3.5%, -1.5%, 0) scale(1.015); background-position:96% 88%,0% 100%,100% 0%,100% 20%,0% 100%,8% 0% }
-}
-@keyframes water-color-shift {
-  0% { filter:blur(18px) saturate(1.12) hue-rotate(-9deg); opacity:.82 }
-  50% { filter:blur(20px) saturate(1.42) hue-rotate(3deg); opacity:1 }
-  100% { filter:blur(17px) saturate(1.24) hue-rotate(13deg); opacity:.88 }
-}
-@keyframes water-ripple-drift {
-  0% { transform:translate3d(2.5%, -2%, 0) rotate(-3deg) scale(1.02); background-position:0% 18%,100% 0%,15% 100% }
-  50% { transform:translate3d(-2%, 2.5%, 0) rotate(1.5deg) scale(1.035); background-position:55% 52%,44% 48%,65% 35% }
-  100% { transform:translate3d(-3%, -1.5%, 0) rotate(3deg) scale(1.02); background-position:100% 88%,0% 100%,100% 0% }
-}
 .sidebar { background:#f7f8fa; border-right-color:#d6dae1 }
 .brand small,.nav-caption,.sidebar-foot { color:#737b87 }
 .side-nav button { color:#68717e }
 .side-nav button:hover { background:#eceff3; color:#303642 }
-.side-nav button.active { background:linear-gradient(100deg,#e6dfca,#f5f6f8); color:#72571b }
+.side-nav button.active { background:#f0b90b; color:#2c250b }
+.side-nav button.active:before { background:#3c300c }
 .nav-badge,.button-ghost,.icon-btn:hover { background:#f2f4f7; border-color:#cbd1da; color:#46505e }
 .topbar { background:#f7f8faed; border-bottom-color:#d8dbe1 }
 .breadcrumb { color:#747c87 }
@@ -3930,8 +3883,8 @@ body::after {
 .preview-bar svg,.section-kicker { color:#737b87 }
 .preview-bar button,.text-btn { color:#80621f }
 .text-btn:hover { color:#a17a25 }
-.button-gold { color:#624a16; border-color:#b99a55; box-shadow:0 3px 12px #4a3b160d }
-.button-gold:hover:not(:disabled) { box-shadow:0 4px 18px #8a6b241c }
+.button-gold { color:#2c250b; border-color:#d3a100; box-shadow:0 3px 12px #4a3b160d }
+.button-gold:hover:not(:disabled) { background:#e4ad00; box-shadow:0 4px 18px #8a6b242b }
 .button-ghost,.button-ghost:hover { background:#f5f6f8; border-color:#cbd1da; color:#343b47 }
 .hero {
   border-color:#d0d4dc;
@@ -3957,7 +3910,7 @@ body::after {
 .metric-value,.claim-metric .metric-value,.cap-summary strong { color:#303744 }
 .cap-summary>div { color:#717986 }
 .level-mini,.tier-tab { background:linear-gradient(135deg,#f8f9fb,#e9edf4 58%,#fff); border-color:#cbd1da; color:#46515f }
-.level-mini.active,.tier-tab.active { background:linear-gradient(135deg,#fff8e4,#f2e5bf 62%,#fffaf0); border-color:#b9a36d; color:#765a1c }
+.level-mini.active,.tier-tab.active { background:#f0b90b; border-color:#d3a100; color:#2c250b }
 .level-mini.owned { background:linear-gradient(135deg,#f7f8fa,#edf0f3); border-color:#d4d8de; color:#5f6875 }
 .progress-track,.lock-buyback-track { background:#e5e8ed }
 .tax-route-card,.record-icon,.pool-medal,.matrix-local-node,.unlock-row,.qualification,.reinvest-rule-card,.reinvest-risk-note,.quota-metric { background:#f4f6f8; border-color:#d7dbe2; color:#424b59 }
@@ -4033,14 +3986,14 @@ label[for="referrer-code"] { color:#505967 }
   color:#505a68
 }
 .tax-route-card {
-  background:linear-gradient(135deg,#f8f9fb 0%,#e5eaf2 58%,#fff 100%);
-  border-color:#cbd2dd;
+  background:linear-gradient(135deg,#fff 0%,#f4f6f9 58%,#fff 100%);
+  border-color:#dce2e9;
   color:#46515f
 }
 .tax-route-card strong { color:#785b1b }
 .tax-route-card span { color:#505a68 }
 .account-grid .metric-card {
-  background:linear-gradient(135deg,#f8f9fb 0%,#e5eaf2 56%,#fff 100%)
+  background:#fff
 }
 .gameplay-guide .dialog-text { color:#354050 }
 .gameplay-guide .gameplay-steps article {
@@ -4143,7 +4096,7 @@ label[for="referrer-code"] { color:#505967 }
   .account-grid > .metric-card:nth-child(2) {
     display:flex;
     flex-direction:column;
-    background:linear-gradient(135deg,#f8f9fb 0%,#e8edf4 52%,#fff 100%);
+    background:#fff;
     border-radius:15px
   }
   .account-grid > .level-metric {
@@ -4500,5 +4453,115 @@ label[for="referrer-code"] { color:#505967 }
   .matrix-position-row { min-height:60px; padding:13px 0 }
   .matrix-position-row>strong { font-size:19px }
   .matrix-position-row code { font-size:12px }
+}
+
+#view-overview .level-preview {
+  margin-top:16px;
+  padding:22px;
+  border:1px solid #d7dde5;
+  border-top:3px solid #f0b90b;
+  background:linear-gradient(130deg,#fff,#f7f9fb);
+  box-shadow:0 4px 24px #43577706
+}
+#view-overview .level-preview .level-strip {
+  grid-template-columns:repeat(7,minmax(0,1fr));
+  overflow:visible;
+  gap:9px;
+  margin-top:12px
+}
+#view-overview .level-preview .level-mini {
+  padding:13px 4px;
+  border-color:#d0d9e4;
+  background:linear-gradient(140deg,#fff,#ecf0f5);
+  color:#354052
+}
+#view-overview .level-preview .level-mini b { font-size:16px; font-weight:700 }
+#view-overview .level-preview .level-mini small { font-size:19px; font-weight:700 }
+#view-overview .level-preview .level-mini.active {
+  border-color:#d3a100;
+  background:#f0b90b;
+  color:#2c250b
+}
+#view-overview .level-preview .level-mini.owned {
+  border-color:#cbd1d9;
+  background:#e4e8ed;
+  color:#505b68
+}
+#view-overview .level-preview .level-mini:hover { border-color:#d1a300 }
+#view-overview .level-preview .next-level { margin-top:14px; padding-top:14px; border-color:#d9dfe7 }
+#view-overview .level-preview .reinvest-level-row { border-color:#d9dfe7 }
+#view-overview .level-preview .next-level strong { color:#283240 }
+#view-overview .level-preview .next-level .button-gold {
+  min-height:46px;
+  font-size:15px;
+  color:#2c250b;
+  border-color:#d3a100;
+  background:#f0b90b
+}
+#view-overview .level-preview .next-level .button-gold:hover:not(:disabled) { background:#e4ad00 }
+#view-overview .level-preview .text-btn { color:#896200 }
+#view-overview .content-columns { grid-template-columns:1fr }
+@media(max-width:620px) {
+  #view-overview .level-preview { margin-top:12px; padding:16px }
+  #view-overview .level-preview .panel-heading { margin-bottom:12px }
+  #view-overview .level-preview .level-strip { grid-template-columns:repeat(4,minmax(0,1fr)); gap:7px }
+  #view-overview .level-preview .level-mini { padding:13px 3px }
+  #view-overview .level-preview .level-mini b { font-size:15px }
+  #view-overview .level-preview .level-mini small { font-size:18px }
+  #view-overview .level-preview .next-level strong { font-size:25px }
+  #view-overview .level-preview .next-level .button-gold { font-size:14px; padding:11px 16px }
+}
+
+#tier-detail .tier-medal { background:#f0b90b; border-color:#d3a100; color:#2c250b }
+#tier-detail .tier-info h2,
+#tier-detail .tier-cost strong { color:#896500 }
+#tier-detail .tier-info p { color:#505a68 }
+#tier-detail .tier-benefits span { background:#edf0f4; color:#354052 }
+
+:is(.button-gold,.button[data-action="reinvest"],.button[data-action="process-tax"],.button[data-action="settle-world-epoch"],.button[data-action^="claim-"]):not(:disabled) {
+  background:#f0b90b;
+  border-color:#d3a100;
+  color:#2c250b
+}
+:is(.button-gold,.button[data-action="reinvest"],.button[data-action="process-tax"],.button[data-action="settle-world-epoch"],.button[data-action^="claim-"]):not(:disabled):hover {
+  background:#e4ad00
+}
+#reinvest-next-label { color:#785b1b; font-weight:650 }
+.reinvest-progress {
+  display:grid;
+  gap:9px;
+  margin-top:14px;
+  padding-top:13px;
+  border-top:1px solid #d9dfe7
+}
+.reinvest-progress[hidden] { display:none }
+.reinvest-progress-heading { color:#505a68; font-size:12px; font-weight:650 }
+.reinvest-progress-levels { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:7px }
+.reinvest-progress-level {
+  display:grid;
+  place-items:center;
+  min-height:32px;
+  border:1px solid #d5dbe3;
+  border-radius:7px;
+  background:#f4f6f8;
+  color:#8a929e
+}
+.reinvest-progress-level b { font:600 11px/1 Arial,sans-serif }
+.reinvest-progress-level.complete { background:#e4e8ed; border-color:#cbd1d9; color:#505b68 }
+.reinvest-progress-level.target { background:#f0b90b; border-color:#d3a100; color:#2c250b }
+@media(max-width:620px) {
+  .reinvest-progress { gap:8px; margin-top:12px; padding-top:11px }
+  .reinvest-progress-heading { font-size:11px; line-height:1.6 }
+  .reinvest-progress-levels { gap:5px }
+  .reinvest-progress-level { min-height:30px }
+  .reinvest-progress-level b { font-size:10px }
+}
+.button.button:disabled,
+#view-overview .level-preview .next-level .button-gold:disabled {
+  background:#edf0f4;
+  border-color:#d2d7df;
+  color:#707985;
+  opacity:1;
+  box-shadow:none
 }
 
