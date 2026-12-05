@@ -221,7 +221,7 @@ const NAV_TRANSLATIONS = {
   "dialog.quota.includedBody": { zh: "公排矩阵奖励、全球分红的 BNB 等值、三羊礼池奖励的 BNB 等值。", en: "Matrix rewards, global dividends in BNB equivalent, and gift pool rewards in BNB equivalent." },
   "dialog.quota.excludedTitle": { zh: "不计入封顶", en: "Excluded from the Cap" },
   "dialog.quota.excludedBody": { zh: "直推 BNB、团队 BNB、个人回购锁仓代币及销毁部分。", en: "Direct referral BNB, team BNB, payer buyback vesting tokens, and burned tokens." },
-  "dialog.quota.alert": { zh: "每轮独立计算。合约按奖励对应订单或结算时的投入快照判断资格；触发封顶的该笔奖励可能使累计值略超 3 倍，之后的相关奖励不再计入。代币奖励仅按 BNB 等值计入额度，实际发放资产不变。", en: "Each round is calculated independently. Eligibility uses the investment snapshot for the relevant order or settlement. The reward that reaches the cap may bring the total slightly above 3×; later relevant rewards will not count. Token rewards count by BNB equivalent only; the asset actually paid does not change." },
+  "dialog.quota.alert": { zh: "每轮独立计算。触发 3 倍封顶的该笔奖励可能使累计值略超上限；此后本轮公排、全球分红和礼池奖励停止计入额度。即使之后升级提高累计投入参考上限，也不会解除本轮已触发的封顶。已入账奖励不会清零，直推和团队奖励仍按各自规则计算；复投开启新轮后重新计算额度。代币奖励按 BNB 等值计入。", en: "Each round is calculated independently. The reward that reaches the 3× cap may bring the total slightly above it. After that, matrix, global dividend, and pool rewards stop counting toward this round's allowance. Later upgrades may raise the reference cap, but do not lift the cap already triggered for this round. Already credited rewards are not cleared; direct referral and team rewards continue under their own rules. A new reinvestment round starts a fresh allowance. Token rewards count by BNB equivalent." },
   "dialog.reinvest.title": { zh: "复投规则与奖励权重", en: "Reinvestment Rules & Reward Weight" },
   "dialog.reinvest.flowTitle": { zh: "完成真实 LV7 后，开启虚拟等级循环", en: "Complete Real LV7 to Begin the Virtual-Level Cycle" },
   "dialog.reinvest.flowAria": { zh: "复投等级 LV1 至 LV7", en: "Reinvestment levels LV1 through LV7" },
@@ -247,7 +247,7 @@ const NAV_TRANSLATIONS = {
   "home.hero.corner": { zh: "七阶进阶 · 七路联动", en: "Seven levels · Seven routes" },
   "home.action.activate": { zh: "开启我的礼遇", en: "Start My Journey" },
   "home.action.explore": { zh: "探索玩法", en: "Explore How It Works" },
-  "home.reinvest.note": { zh: "真实等级达到 LV7 后开放；需另行支付，不抵扣奖励", en: "Available after reaching real LV7. Pay separately; rewards are not deducted." },
+  "home.reinvest.note": { zh: "真实等级达到 LV7 后开放；新一轮从 LV1 开始，需另行支付，不抵扣奖励", en: "Available after reaching real LV7. Each new round starts at LV1 and is paid separately; rewards are not deducted." },
   "home.reinvest.rules": { zh: "查看复投规则", en: "Reinvestment Rules" },
   "allocation.heading": { zh: "一笔订单，七路联动", en: "One Order · Seven Routes" },
   "allocation.action": { zh: "查看资金去向", en: "View Allocation" },
@@ -355,12 +355,15 @@ const NAV_TRANSLATIONS = {
   "home.runtime.realMax": { zh: "真实等级已满", en: "Real level maxed" },
   "home.runtime.activate": { zh: "开通 LV{level}", en: "Activate LV{level}" },
   "home.runtime.maxLevel": { zh: "已满级", en: "Max Level" },
-  "home.runtime.reinvestAvailable": { zh: "真实等级达到 LV7 后开放", en: "Available after reaching real LV7" },
-  "home.runtime.reinvestCapPending": { zh: "上一轮矩阵额度未用完，暂不能开新轮", en: "Previous round's matrix allowance must be used before starting a new round" },
-  "home.runtime.reinvestNext": { zh: "下一复投等级 · LV{level}", en: "Next reinvestment level · LV{level}" },
+  "home.runtime.reinvestAvailable": { zh: "达到真实 LV7 后可复投；新一轮从 LV1 开始", en: "Reinvestment unlocks at real LV7; each new round starts at LV1" },
+  "home.runtime.reinvestCapPending": { zh: "新一轮目标：LV1 · 等待上一轮矩阵额度用完", en: "New round target: LV1 · Waiting for the previous round's matrix allowance" },
+  "home.runtime.reinvestNext": { zh: "本次复投目标 · LV{level}", en: "This reinvestment target · LV{level}" },
   "home.runtime.reinvestUnavailable": { zh: "当前不可复投", en: "Reinvestment unavailable" },
+  "home.runtime.reinvestProgressNotStarted": { zh: "真实等级 LV7（固定） · 复投尚未开始", en: "Real level LV7 (fixed) · Reinvestment not started" },
+  "home.runtime.reinvestProgressRound": { zh: "真实等级 LV7（固定） · 第 {round} 轮复投进度 LV{level}/7", en: "Real level LV7 (fixed) · Round {round} progress LV{level}/7" },
+  "home.runtime.reinvestProgressComplete": { zh: "真实等级 LV7（固定） · 第 {round} 轮已完成 · 新一轮目标 LV1", en: "Real level LV7 (fixed) · Round {round} complete · New round target LV1" },
   "home.runtime.reinvesting": { zh: "复投处理中…", en: "Reinvestment in progress…" },
-  "home.runtime.startRound": { zh: "开启复投新一轮", en: "Start New Reinvestment Round" },
+  "home.runtime.startRound": { zh: "新一轮 · 复投 LV1", en: "New Round · Reinvest LV1" },
   "home.runtime.reinvestLevel": { zh: "复投 LV{level}", en: "Reinvest LV{level}" },
   "home.runtime.unranked": { zh: "未排位", en: "Unranked" },
   "home.runtime.coverage": { zh: "第 1–{level} 层", en: "Levels 1–{level}" },
@@ -493,7 +496,7 @@ const NAV_TRANSLATIONS = {
   "rewards.summary.claimableToken": { zh: "可领取项目代币", en: "Claimable Project Tokens" },
   "rewards.summary.tokenNote": { zh: "全球分红与最近结束礼池周期；不含更早未领取周期及独立锁仓批次", en: "Global dividends and the latest completed pool period. Earlier unclaimed periods and separate vesting batches are excluded." },
   "claim.direct.title": { zh: "领取直推与矩阵奖励", en: "Claim Direct & Matrix Rewards" },
-  "claim.direct.intro": { zh: "本次只领取直推与矩阵 BNB，不包含团队、联创、全球分红、礼池或锁仓奖励。", en: "This claims direct and matrix BNB only. Team, founder, global dividend, pool, and vesting rewards are excluded." },
+  "claim.direct.intro": { zh: "本次只领取直推与矩阵 BNB，不包含团队、联创、全球分红、礼池或锁仓奖励。本轮剩余额度为 0 只会停止新增相关奖励，不影响已入账的可领取余额。", en: "This claims direct and matrix BNB only. Team, founder, global dividend, pool, and vesting rewards are excluded. A zero remaining round allowance only stops new eligible rewards; it does not block rewards already credited for claiming." },
   "claim.direct.direct": { zh: "直推奖励：", en: "Direct rewards: " },
   "claim.direct.matrix": { zh: "矩阵奖励：", en: "Matrix rewards: " },
   "claim.direct.total": { zh: "合计：", en: "Total: " },
@@ -516,7 +519,7 @@ const NAV_TRANSLATIONS = {
   "claim.shared.walletRequired": { zh: "请先连接钱包。", en: "Connect your wallet first." },
   "claim.shared.wrongNetwork": { zh: "请在钱包中手动切换到 BSC 测试网。", en: "Switch to BSC testnet in your wallet." },
   "claim.shared.accountChanged": { zh: "钱包账户已变化，请重新连接。", en: "The wallet account changed. Reconnect your wallet." },
-  "claim.shared.noDirect": { zh: "当前没有可领取的直推或矩阵 BNB。", en: "No direct or matrix BNB is currently claimable." },
+  "claim.shared.noDirect": { zh: "当前没有可领取的直推或矩阵 BNB。额度耗尽不影响已入账奖励；请查看链上可领取余额。", en: "No direct or matrix BNB is currently claimable. An exhausted allowance does not affect rewards already credited; check the on-chain claimable balance." },
   "claim.shared.noGlobal": { zh: "当前没有可领取的全球分红代币。", en: "No global dividend tokens are currently claimable." },
   "claim.direct.checking": { zh: "正在核对网络、钱包和可领取余额…", en: "Checking network, wallet, and claimable balance…" },
   "claim.direct.walletReview": { zh: "将领取直推 {direct} + 矩阵 {matrix}。请在钱包中核对并手动确认，Gas 费另计。", en: "Claiming direct {direct} + matrix {matrix}. Review and confirm in your wallet. Gas is additional." },
@@ -741,8 +744,8 @@ $$('[data-i18n]').forEach((element) => {
   });
   renderInviteDynamicText(chainData);
   applyOverviewDynamicLanguage(chainData);
-  if (activeView === "levels" && chainData?.player) renderLevels(chainData);
-  if (activeView === "overview" && chainData?.player) {
+  if (activeView === "levels") renderLevels(chainData);
+  if (activeView === "overview") {
     const t = (key) => NAV_TRANSLATIONS[key][currentLanguage];
     $$("#home-level-strip [data-tier]").forEach((button) => {
       button.setAttribute("aria-label", t("levels.runtime.viewTier").replace("{tier}", button.dataset.tier));
@@ -1284,8 +1287,41 @@ function hasPendingWorldSettlement(data) {
   return settlementProgress(data).canAdvance;
 }
 
+function renderReinvestProgress(data = chainData) {
+  const container = $("#reinvest-progress");
+  if (!container) return;
+  const realLevel = Number(data?.player?.level ?? 0);
+  const reinvest = data?.reinvest;
+  if (realLevel !== 7 || !reinvest) {
+    container.hidden = true;
+    container.replaceChildren();
+    return;
+  }
+
+  const round = Number(reinvest.round);
+  const currentLevel = Math.max(0, Math.min(7, Number(reinvest.currentLevel)));
+  const nextLevel = Number(reinvest.nextLevel);
+  const key = currentLevel === 7
+    ? "home.runtime.reinvestProgressComplete"
+    : currentLevel > 0
+      ? "home.runtime.reinvestProgressRound"
+      : "home.runtime.reinvestProgressNotStarted";
+  const heading = NAV_TRANSLATIONS[key][currentLanguage]
+    .replace("{round}", round)
+    .replace("{level}", currentLevel);
+  const targetLevel = nextLevel >= 1 && nextLevel <= 7 ? nextLevel : 0;
+  const levels = Array.from({ length: 7 }, (_, index) => {
+    const level = index + 1;
+    const state = level === targetLevel ? "target" : level <= currentLevel ? "complete" : "pending";
+    return `<span class="reinvest-progress-level ${state}"><b>LV${level}</b></span>`;
+  }).join("");
+  container.innerHTML = `<strong class="reinvest-progress-heading">${heading}</strong><div class="reinvest-progress-levels" aria-label="${heading}">${levels}</div>`;
+  container.hidden = false;
+}
+
 function applyOverviewDynamicLanguage(data = chainData) {
   const t = (key) => NAV_TRANSLATIONS[key][currentLanguage];
+  renderReinvestProgress(data);
   if (!data?.player || data.roundPaid === undefined || data.roundEquivalent === undefined || !data.reinvest) {
     if (!data) {
       text("#level-metric", t("home.runtime.notConnected"));
@@ -1387,22 +1423,24 @@ function renderChainData() {
   const canStartReinvest = level === 7 && reinvestLevel > 0 &&
     (reinvestLevel !== 1 || data.reinvest.canStartRound);
   const reinvestLabel = level < 7
-    ? "真实等级达到 LV7 后开放"
+    ? NAV_TRANSLATIONS["home.runtime.reinvestAvailable"][currentLanguage]
     : reinvestLevel === 1 && !data.reinvest.canStartRound
-      ? "上一轮矩阵额度未用完，暂不能开新轮"
+      ? NAV_TRANSLATIONS["home.runtime.reinvestCapPending"][currentLanguage]
       : reinvestLevel > 0
-        ? `下一复投等级 · LV${reinvestLevel}`
-        : "当前不可复投";
+        ? NAV_TRANSLATIONS["home.runtime.reinvestNext"][currentLanguage].replace("{level}", reinvestLevel)
+        : NAV_TRANSLATIONS["home.runtime.reinvestUnavailable"][currentLanguage];
   text("#reinvest-next-label", reinvestLabel);
   text("#reinvest-next-cost", canStartReinvest ? `${ethers.formatEther(data.reinvest.nextPrice)} BNB` : "—");
   const reinvestButton = $("#reinvest-button");
   if (reinvestButton) {
     reinvestButton.disabled = !canStartReinvest || reinvestInProgress;
     reinvestButton.textContent = reinvestInProgress
-      ? "复投处理中…"
+      ? NAV_TRANSLATIONS["home.runtime.reinvesting"][currentLanguage]
       : canStartReinvest
-        ? reinvestLevel === 1 ? "开启复投新一轮" : `复投 LV${reinvestLevel}`
-        : "暂不可复投";
+        ? reinvestLevel === 1
+          ? NAV_TRANSLATIONS["home.runtime.startRound"][currentLanguage]
+          : NAV_TRANSLATIONS["home.runtime.reinvestLevel"][currentLanguage].replace("{level}", reinvestLevel)
+        : NAV_TRANSLATIONS["home.runtime.reinvestUnavailable"][currentLanguage];
   }
   text("#my-position", data.player.positionId
     ? `# ${data.player.positionId}`
@@ -1859,7 +1897,7 @@ function renderLevels(data = chainData) {
   const player = data?.player;
   const t = (key) => NAV_TRANSLATIONS[key][currentLanguage];
   const level = player ? Number(player.level) : 0;
-  const nextLevel = player ? Number(player.nextLevel) : 1;
+  const nextLevel = player ? Number(player.nextLevel) : 0;
   const poolNames = (tier) => tier >= 7
     ? currentLanguage === "en" ? "Abundance · Prosperity · Honor" : "丰 · 盛 · 尊"
     : tier === 6 ? currentLanguage === "en" ? "Abundance · Prosperity" : "丰 · 盛"
@@ -1904,7 +1942,7 @@ function renderLevels(data = chainData) {
 
   const tier = selectedTier;
   const owned = tier <= level;
-  const isNext = Boolean(data && nextLevel && tier === nextLevel);
+  const isNext = Boolean(player && nextLevel && tier === nextLevel);
   const price = isNext && player
     ? ethers.formatEther(player.nextPrice)
     : FEES[tier - 1].toFixed(2);
@@ -3605,6 +3643,26 @@ async function claimTeamReward() {
   }
 }
 
+function isNothingToClaimError(error) {
+  const selector = ethers.id("NothingToClaim()").slice(0, 10).toLowerCase();
+  const pending = [error];
+  const seen = new Set();
+  while (pending.length) {
+    const value = pending.pop();
+    if (typeof value === "string") {
+      if (value.toLowerCase().startsWith(selector)) return true;
+      continue;
+    }
+    if (!value || typeof value !== "object" || seen.has(value)) continue;
+    seen.add(value);
+    if (value.name === "NothingToClaim") return true;
+    for (const key of ["data", "error", "info", "cause", "revert", "value"]) {
+      if (value[key] !== undefined) pending.push(value[key]);
+    }
+  }
+  return false;
+}
+
 async function claimDirectMatrixRewards() {
   if (claimInProgress) return;
   claimInProgress = true;
@@ -3641,7 +3699,7 @@ async function claimDirectMatrixRewards() {
       throw new Error("钱包等级状态已变化，请刷新后重试。");
     }
     const total = rewards.directClaimable + rewards.matrixClaimable;
-    if (total === 0n) throw new Error("链上当前没有可领取的直推或矩阵 BNB。");
+    if (total === 0n) throw new Error(NAV_TRANSLATIONS["claim.shared.noDirect"][currentLanguage]);
 
     setRuntimeTranslation("#claim-status", "claim.direct.walletReview", { direct: formatBNB(rewards.directClaimable), matrix: formatBNB(rewards.matrixClaimable) });
     setRuntimeTranslation(buttonLabel, "claim.shared.walletConfirm");
@@ -3659,9 +3717,12 @@ async function claimDirectMatrixRewards() {
     await refreshChainData();
   } catch (error) {
     const cancelled = error?.code === 4001 || error?.code === "ACTION_REJECTED";
+    const noClaimable = isNothingToClaimError(error);
     const message = cancelled ? NAV_TRANSLATIONS["claim.direct.cancelled"][currentLanguage]
-      : error?.shortMessage || error?.reason || error?.message || NAV_TRANSLATIONS["claim.direct.failed"][currentLanguage];
+      : noClaimable ? NAV_TRANSLATIONS["claim.shared.noDirect"][currentLanguage]
+        : error?.shortMessage || error?.reason || error?.message || NAV_TRANSLATIONS["claim.direct.failed"][currentLanguage];
     if (cancelled) setRuntimeTranslation("#claim-status", "claim.direct.cancelled");
+    else if (noClaimable) setRuntimeTranslation("#claim-status", "claim.shared.noDirect");
     else { const status = $("#claim-status"); if (status) { delete status.dataset.runtimeI18n; delete status.dataset.runtimeValues; status.textContent = message; } }
     notify(message);
   } finally {
@@ -4367,6 +4428,7 @@ function onAccountsChanged(accounts) {
 function initialize() {
   bindUI();
   applyLanguage(currentLanguage);
+  renderLevels();
   window.matchMedia("(max-width: 480px)").addEventListener("change", setWalletButton);
   updatePoolCountdown();
   window.setInterval(updatePoolCountdown, 1000);
