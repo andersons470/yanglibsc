@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#0c0d0f">
+    <meta name="theme-color" content="#07142b">
     <meta name="description" content="羊礼 GOAT FORTUNES · 探索七阶开礼、公排礼赏、羊群分红与三羊礼池。">
     <title>
       羊礼 GOAT FORTUNES · DApp
@@ -228,7 +228,10 @@
             <div class="hero-art">
               <div class="hero-orbit">
               </div>
-              <img src="assets/images/gift.webp" alt="戴礼字徽章的金羊与铂银金色礼盒" fetchpriority="high">
+              <div class="hero-art-image">
+                <img src="ui素材/主体羊.webp" alt="金羊与金库" fetchpriority="high">
+                <img class="vault-butterfly" src="ui素材/蝴蝶动画.gif" alt="">
+              </div>
               <span class="art-label">
                 THE GIFT IS YOURS TO EXPLORE
               </span>
@@ -264,6 +267,7 @@
               </div>
               <button class="button button-ghost" data-action="reinvest" id="reinvest-button" type="button" disabled>连接钱包后查看资格</button>
             </div>
+            <p class="micro" id="upgrade-settlement-status" role="status" aria-live="polite" hidden></p>
           </div>
           <div class="account-heading">
             <div>
@@ -300,12 +304,12 @@
             </div>
             <div class="metric-card">
               <div class="metric-label">
-                <span data-i18n="home.metric.remainingCap">本轮剩余参考额度</span>
+                <span data-i18n="home.metric.remainingCap">共享剩余额度</span>
               </div>
               <div class="metric-value"><span id="remaining-cap-metric">—</span></div>
-              <div class="cap-summary" aria-label="本轮封顶进度">
-                <div><span data-i18n="home.metric.accounted">已计入</span><strong id="cap-accounted">—</strong></div>
-                <div><span data-i18n="home.metric.referenceCap">3 倍参考上限</span><strong id="cap-reference">—</strong></div>
+              <div class="cap-summary" aria-label="生命周期共享额度进度">
+                <div><span data-i18n="home.metric.accounted">已计入共享额度</span><strong id="cap-accounted">—</strong></div>
+                <div><span data-i18n="home.metric.referenceCap">终身投入 × 3</span><strong id="cap-reference">—</strong></div>
               </div>
               <div class="metric-bottom">
                 <span id="remaining-cap-status">非可领取余额</span>
@@ -371,7 +375,7 @@
                 </svg>
               </div>
               <div class="pool-preview-content">
-                <img src="assets/images/pools.webp" alt="三个金色礼池" loading="lazy">
+                <img src="ui素材/金色礼盒金币绽放动画.gif" alt="金色礼盒金币绽放动画" loading="lazy">
                 <div>
                   <span class="micro" data-i18n="home.poolPreview.nextSettlement">
                     距北京时间下一结算时刻
@@ -466,7 +470,7 @@
               <h2 id="tax-allocation-title" data-i18n="tax.heading">交易税分配</h2>
             </div>
             <div class="tax-route-grid" aria-label="交易税分配比例">
-              <article class="tax-route-card tax-route-world"><strong>50%</strong><span data-i18n="tax.route.world">世界礼池</span></article>
+              <article class="tax-route-card tax-route-world"><strong>50%</strong><span data-i18n="allocation.route.pool">三羊礼池</span></article>
               <article class="tax-route-card tax-route-founder"><strong>20%</strong><span data-i18n="tax.route.founder">联创奖励</span></article>
               <article class="tax-route-card tax-route-buyback"><strong>20%</strong><span data-i18n="tax.route.buyback">税收回购</span></article>
               <article class="tax-route-card tax-route-marketing"><strong>10%</strong><span data-i18n="tax.route.marketing">营销</span></article>
@@ -747,11 +751,15 @@
               <button class="button button-ghost" id="settle-world-epoch" type="button" data-action="settle-world-epoch" disabled>
                 连接钱包后查看待推进结算
               </button>
+              <button class="button button-gold" id="settle-global-dividend" type="button" data-action="settle-global-dividend" disabled>
+                连接钱包后推进全球分红
+              </button>
               <button class="text-btn" data-action="pool-rules" data-i18n="pools.action.rules">
                 结算与领取说明
               </button>
             </div>
           </div>
+          <p class="micro" id="global-dividend-settlement-status" role="status" aria-live="polite">连接钱包后查看全球分红队列</p>
           <div class="pool-batch-claim">
             <button class="button button-gold" id="claim-pool-bnb-batch" type="button" data-action="claim-pool-bnb-batch" disabled>
               连接钱包后查看可领金额
@@ -967,5 +975,58 @@
     </dialog>
     <div class="toast" id="toast" role="status" aria-live="polite">
     </div>
+    <script>
+      const appDialog = document.getElementById("app-dialog");
+      const renderVestingGuide = () => {
+        const english = document.documentElement.lang === "en";
+        document.getElementById("dialog-title").textContent = english ? "Buyback Vesting · Rules & Limits" : "回购锁仓释放 · 机制与边界";
+        document.getElementById("dialog-content").innerHTML = english
+          ? `<div class="vesting-guide"><p class="dialog-text vesting-guide-intro">Each order creates a separate vesting batch. Amounts, timing, and claimable balances follow the on-chain record.</p><div class="vesting-guide-steps"><section><b>01</b><div><strong>Buyback & batch</strong><p>10% of the order is used to buy project tokens for the payer. Each order is tracked as its own batch; the actual token amount depends on execution.</p></div></section><section><b>02</b><div><strong>15-day lock</strong><p>The lock starts from that batch's on-chain buyback time. No tokens from the batch are claimable during this period.</p></div></section><section><b>03</b><div><strong>20-day release</strong><p>After the lock, the batch vests linearly over 20 days at 5% per day. Unclaimed vested tokens remain claimable; each batch is timed independently.</p></div></section></div><div class="vesting-guide-boundary"><strong>Important boundaries</strong><ul><li>Vested tokens are not transferred automatically. Claim them from the batch and confirm the transaction in your wallet; gas applies.</li><li>The separate 5% buyback-and-burn allocation is destroyed and is not a personal reward.</li><li>Vested tokens are separate from BNB rewards and are excluded from the shared reward cap. Token value is not guaranteed.</li><li>Actual buyback amount, release progress, and claimable balance are determined by the chain.</li></ul></div><button class="button button-gold" type="button" data-action="close">Got It</button></div>`
+          : `<div class="vesting-guide"><p class="dialog-text vesting-guide-intro">每笔订单单独生成一个锁仓批次；实际数量、时间进度和可领取余额以链上记录为准。</p><div class="vesting-guide-steps"><section><b>01</b><div><strong>回购与分批</strong><p>订单金额的 10% 用于为付款人回购项目代币。每笔订单独立记录为一个批次，实际买入数量以成交结果为准。</p></div></section><section><b>02</b><div><strong>锁定 15 天</strong><p>锁定期从该批次链上回购时间起算；锁定期内，该批次代币不可领取。</p></div></section><section><b>03</b><div><strong>20 天线性释放</strong><p>锁定期结束后，该批次在 20 天内线性释放，每天释放该批次总量的 5%。未领取的已释放代币继续保留可领；各批次分别计时。</p></div></section></div><div class="vesting-guide-boundary"><strong>规则边界</strong><ul><li>代币不会自动转入钱包；需按批次主动领取并在钱包确认交易，Gas 由领取者承担。</li><li>另列的订单金额 5% 回购销毁部分不归个人，不属于可领取奖励。</li><li>锁仓代币与 BNB 奖励分开，不计入共享奖励额度；代币价值不作保证。</li><li>实际回购数量、释放进度和可领取余额以链上数据为准。</li></ul></div><button class="button button-gold" type="button" data-action="close">我知道了</button></div>`;
+        appDialog.dataset.vestingGuide = "true";
+        if (!appDialog.open) appDialog.showModal();
+      };
+      const renderPoolGuide = () => {
+        const english = document.documentElement.lang === "en";
+        document.getElementById("dialog-title").textContent = english ? "Gift Pools · Settlement & Claims" : "三羊礼池 · 结算与领取规则";
+        document.getElementById("dialog-content").innerHTML = english
+          ? `<div class="pool-guide"><p class="dialog-text pool-guide-intro">Pool balances and claimable amounts are based on on-chain settlement records. A countdown reaching zero does not itself settle a period.</p><div class="pool-guide-steps"><section><b>01</b><div><strong>Funding & pool shares</strong><p>Pool funding includes 15% of orders, 50% of collected transaction tax, and matrix rewards routed under the rules. After token buyback, the three sub-pools are allocated 50% / 30% / 20%.</p></div></section><section><b>02</b><div><strong>Twice-daily settlement</strong><p>Settlement windows are 00:00 and 12:00 Beijing time. In each sub-pool, 5% of its distributable balance is released for a period. Settlement must be triggered on-chain; the displayed time is a schedule, not proof of completion.</p></div></section><section><b>03</b><div><strong>Eligibility & claiming</strong><p>LV5, LV6, and LV7 pools require their corresponding levels and effective weight. After a period is settled, claim the available BNB or tokens and confirm in your wallet; gas applies.</p></div></section></div><div class="pool-guide-boundary"><strong>Important boundaries</strong><ul><li>If no user qualifies for a sub-pool, its distributable amount carries forward under the rules; it is not paid to an ineligible user.</li><li>Unsettled amounts are not yet claimable. A successful on-chain settlement and the pool's eligibility rules determine the actual claim.</li><li>Displayed balances, period status, eligibility, and claimable amounts follow the chain. Wallet confirmation and gas are required for claims.</li></ul></div><button class="button button-gold" type="button" data-action="close">Got It</button></div>`
+          : `<div class="pool-guide"><p class="dialog-text pool-guide-intro">礼池余额和可领取金额以链上结算记录为准。倒计时归零只代表到达计划时间，不代表该期已完成结算。</p><div class="pool-guide-steps"><section><b>01</b><div><strong>资金来源与分池</strong><p>礼池资金包括订单金额的 15%、实收交易税的 50%，以及按规则分流的矩阵奖励；按规则回购代币后，三个子池按 50% / 30% / 20% 分配。</p></div></section><section><b>02</b><div><strong>每日两场结算</strong><p>结算时间为北京时间 00:00 和 12:00。每个子池每期释放其可分配余额的 5%；需在链上手动触发结算，页面时间仅为计划提示，不代表结算已完成。</p></div></section><section><b>03</b><div><strong>资格与领取</strong><p>丰礼池、盛礼池、尊礼池分别按对应等级及有效权重判断资格。某期结算完成后，按页面显示领取可领的 BNB 或代币，并在钱包确认交易；Gas 由领取者承担。</p></div></section></div><div class="pool-guide-boundary"><strong>规则边界</strong><ul><li>某子池无人符合资格时，可分配金额按规则继续累计，不会发给未达标用户。</li><li>尚未完成链上结算的金额不能视为可领取；实际领取资格以对应子池规则为准。</li><li>余额、期数状态、资格人数和可领取金额以链上数据为准；领取需要钱包确认并支付 Gas。</li></ul></div><button class="button button-gold" type="button" data-action="close">我知道了</button></div>`;
+        appDialog.dataset.poolGuide = "true";
+        if (!appDialog.open) appDialog.showModal();
+      };
+      document.addEventListener("click", (event) => {
+        if (event.target.closest('#view-pools [data-action="pool-rules"]')) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          renderPoolGuide();
+          return;
+        }
+        if (event.target.closest('#view-rewards [data-action="lock"]')) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          renderVestingGuide();
+          return;
+        }
+        if (event.target.closest("#language-switch")) {
+          if (appDialog.dataset.vestingGuide === "true") window.setTimeout(renderVestingGuide, 0);
+          if (appDialog.dataset.poolGuide === "true") window.setTimeout(renderPoolGuide, 0);
+        }
+        const closeButton = event.target.closest('#app-dialog [data-action="close"]');
+        if (closeButton) appDialog.close();
+      }, true);
+      appDialog.addEventListener("close", () => {
+        delete appDialog.dataset.vestingGuide;
+        delete appDialog.dataset.poolGuide;
+      });
+      const heroTitleEnd = document.querySelector('#view-overview .hero h1 em[data-i18n="home.hero.titleEnd"]');
+      if (heroTitleEnd) {
+        new MutationObserver(() => {
+          const title = heroTitleEnd.textContent;
+          const withoutPeriod = title.replace(/[。.!！?？]+$/u, "");
+          if (title !== withoutPeriod) heroTitleEnd.textContent = withoutPeriod;
+        }).observe(heroTitleEnd, { childList:true, characterData:true, subtree:true });
+      }
+    </script>
   </body>
 </html>
