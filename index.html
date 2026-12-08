@@ -1019,6 +1019,46 @@
         delete appDialog.dataset.vestingGuide;
         delete appDialog.dataset.poolGuide;
       });
+      const replaceDividendLabels = (value) => value
+        .replace(/全球分红|全局分红/gu, "羊群分红")
+        .replace(/世界奖池|世界礼池/gu, "三羊礼池")
+        .replace(/\bglobal dividends?\b/giu, (match) => {
+          const label = match[0] === match[0].toLowerCase() ? "sheep herd dividend" : "Sheep Herd Dividend";
+          return label + (match.toLowerCase().endsWith("s") ? "s" : "");
+        })
+        .replace(/\bworld(?: gift)? pools?\b/giu, (match) => {
+          const label = match[0] === match[0].toLowerCase() ? "three sheep gift pool" : "Three Sheep Gift Pool";
+          return label + (match.toLowerCase().endsWith("s") ? "s" : "");
+        });
+      const syncDividendLabels = (root) => {
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        while (walker.nextNode()) {
+          const node = walker.currentNode;
+          const updated = replaceDividendLabels(node.nodeValue);
+          if (updated !== node.nodeValue) node.nodeValue = updated;
+        }
+        root.querySelectorAll?.("[aria-label], [title], [placeholder]").forEach((element) => {
+          for (const attribute of ["aria-label", "title", "placeholder"]) {
+            const value = element.getAttribute(attribute);
+            if (value) element.setAttribute(attribute, replaceDividendLabels(value));
+          }
+        });
+      };
+      syncDividendLabels(document.body);
+      new MutationObserver((records) => {
+        for (const record of records) {
+          if (record.type === "characterData") {
+            const updated = replaceDividendLabels(record.target.nodeValue);
+            if (updated !== record.target.nodeValue) record.target.nodeValue = updated;
+          } else {
+            record.addedNodes.forEach((node) => {
+              if (node.nodeType === Node.TEXT_NODE) {
+                node.nodeValue = replaceDividendLabels(node.nodeValue);
+              } else if (node.nodeType === Node.ELEMENT_NODE) syncDividendLabels(node);
+            });
+          }
+        }
+      }).observe(document.body, { childList:true, characterData:true, subtree:true });
       const heroTitleEnd = document.querySelector('#view-overview .hero h1 em[data-i18n="home.hero.titleEnd"]');
       if (heroTitleEnd) {
         new MutationObserver(() => {
