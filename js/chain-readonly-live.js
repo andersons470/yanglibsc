@@ -4360,7 +4360,7 @@ async function loadSecondaryPageData(view, vault, manager, token, block) {
   return base;
 }
 
-const MAX_GLOBAL_DIVIDEND_ENTRIES_PER_CALL = 500;
+const MAX_GLOBAL_DIVIDEND_ENTRIES_PER_CALL = 50;
 
 async function readGlobalDividendSettlementState() {
   const vault = new ethers.Contract(CONFIG.vault, VAULT_ABI, readProvider);
