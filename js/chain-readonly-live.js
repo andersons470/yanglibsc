@@ -3,9 +3,9 @@ import { ethers } from "https://cdn.jsdelivr.net/npm/ethers@6.13.4/+esm";
 const CONFIG = {
   chainId: 97n,
   readRpc: "https://rpc.ankr.com/bsc_testnet_chapel/79933c434b129746bce3bab41e14839cdf840acbf4c1db40b2a3db882cc243c7",
-  vault: "0xe8343521dB1c8d6362425D6C864b03e82E0f9F3B",
-  manager: "0xab2970e0de86e010fA24D69719190b5ADFb8f75e",
-  token: "0x8d5d5e8ef31918b028d993bab02ccc8ba10d7777"
+  vault: "0x88b117e97E400a39F224583d4554F652A4108c79",
+  manager: "0xCE627Aa771a45E545A2516B59bC39ad854f55DB8",
+  token: "0x5a4c7b90af897350eb8ddce5a6f75c0a23a97777"
 };
 
 const VAULT_ABI = [
@@ -14,11 +14,16 @@ const VAULT_ABI = [
   "function claimDirectAndMatrixRewards() returns (uint256 amount)",
   "function claimTeamRewards() returns (uint256 amount)",
   "function settleWorldEpochs(uint256 maxEpochs) returns (uint256 processed)",
+  "function settleGlobalDividendOrders(uint256 maxUserEntries) returns (uint256 processed)",
+  "function buybackExecutor() view returns (address)",
   "function prizePool() view returns (address)",
   "function rewardDistributor() view returns (address)",
   "function totalPendingTax() view returns (uint256)",
   "function pendingTaxByFounderDay(uint256,uint256) view returns (uint256)",
   "function processTaxRevenue(uint256 epoch,uint256 founderDay) returns (uint256 amount)",
+  "function MAX_TAX_REVENUE_BATCH_SIZE() view returns (uint256)",
+  "function processTaxRevenueBatch(uint256[] epochs,uint256[] founderDays) returns (uint256 processedCount,uint256 failedCount,uint256 totalAmount,bytes4[] failureSelectors)",
+  "event TaxRevenueBatchProcessed(uint256 processedCount,uint256 failedCount,uint256 totalAmount)",
   "function claimWorldPrize(uint256 poolId,uint256 epoch) returns (uint256 amount)",
   "function claimWorldPrizeToken(uint256 poolId,uint256 epoch) returns (uint256 amount)",
   "function claimWorldPrizes((uint8 poolId,uint256 epoch)[] claims) returns (uint256 totalAmount)",
@@ -33,6 +38,7 @@ const VAULT_ABI = [
   "function claimVestedTokens(uint256 orderId) returns (uint256 amount)",
   "function founderStatus(address,uint256) view returns (uint256 lv5Directs,uint256 teamVolume,bool qualified,uint256 poolBalance,bool settled,uint256 eligibleCount,uint256 claimable,bool claimed)",
   "function reinvestStatus(address) view returns (uint256 round,uint16 currentLevel,uint256 virtualPosition,uint16 nextLevel,uint256 nextPrice,bool canStartRound)",
+  "function rewardSettlementCaughtUp() view returns (bool)",
   "function worldPoolStatus(address,uint256,uint256) view returns (uint256 unallocated,uint256 outstanding,uint256 eligibleCount,bool settled,uint256 released,uint256 perUser,uint256 userClaimable)",
   "function worldPoolTokenStatus(address,uint256,uint256) view returns (uint256 unallocated,uint256 outstanding,uint256 totalLiabilities,bool settled,uint256 eligibleCount,uint256 available,uint256 released,uint256 perUser,uint256 allocated,uint256 carryForward,uint256 userClaimable)"
 ];
@@ -42,7 +48,8 @@ const SETTLEMENT_POOL_ABI = [
   "function nextTokenEpochToSettle() view returns (uint256)"
 ];
 const SETTLEMENT_REWARDS_ABI = [
-  "function nextFounderDayToSettle() view returns (uint256)"
+  "function nextFounderDayToSettle() view returns (uint256)",
+  "function globalDividendQueueCaughtUpThrough(uint256 boundaryTimestamp) view returns (bool)"
 ];
 const TAX_PROCESS_ERRORS = new ethers.Interface([
   "error InvalidTaxEpoch()", "error InvalidFounderFunding()", "error InvalidMarketingFunding()",
@@ -53,6 +60,7 @@ const TAX_PROCESS_ERRORS = new ethers.Interface([
   "error Unauthorized()", "error ReentrancyGuardReentrantCall()"
 ]);
 const BUYBACK_ABI = [
+  "function pendingSwapRetryJobs() view returns (uint256)",
   "function pendingUserBuybackBNB() view returns (uint256)",
   "function USER_BUYBACK_TRIGGER_THRESHOLD() view returns (uint256)",
   "function USER_BUYBACK_PUBLIC_FALLBACK_DELAY() view returns (uint256)",
@@ -69,14 +77,25 @@ const MANAGER_ABI = [
   "function buybackExecutor() view returns (address)",
   "function userOrderPage(address user,uint256 offset,uint256 limit) view returns (uint256 total,uint256[] orderIds)",
   "function rewardRound(address) view returns (uint256)",
-  "function roundPaidBNB(address,uint256) view returns (uint256)",
-  "function roundRewardEquivalentBNB(address,uint256) view returns (uint256)",
-  "function isRoundCapReached(address,uint256) view returns (bool)",
+  "function lifetimePaidBNB(address) view returns (uint256)",
+  "function lifetimeRewardEquivalentBNB(address) view returns (uint256)",
+  "function lifetimeRewardCapacity(address) view returns (uint256)",
+  "function remainingRewardCapacity(address) view returns (uint256)",
   "function directLv3PlusCount(address) view returns (uint256)",
   "function userByInviteCode(uint32) view returns (address)",
   "function levelOf(address) view returns (uint8)",
   "function userAtPosition(uint256) view returns (address)"
 ];
+
+const BUSINESS_ERROR_INTERFACE = new ethers.Interface([
+  "error MatrixAllowanceNotExhausted()",
+  "error IncorrectPayment()",
+  "error ReinvestRequiresMaxLevel()",
+  "error MaxLevelReached()",
+  "error InvalidLevel()",
+  "error InvalidReferrer()",
+  "error ReferrerAlreadyBound()"
+]);
 
 const TOKEN_ABI = [
   "function balanceOf(address) view returns (uint256)",
@@ -162,7 +181,7 @@ const NAV_TRANSLATIONS = {
   "dialog.explore.q2": { zh: "有哪些奖励？", en: "What rewards are available?" },
   "dialog.explore.a2": { zh: "公排礼赏、羊群分红、三羊礼池、直推奖、团队奖和联创奖励，分别按对应资格和规则分配。付款人另有回购锁仓代币。", en: "Matrix rewards, global dividends, gift pools, direct referral rewards, team rewards, and founder rewards are distributed under their respective eligibility rules. The payer also receives separately vested buyback tokens." },
   "dialog.explore.q3": { zh: "三倍线意味着什么？", en: "What does the 3× cap mean?" },
-  "dialog.explore.a3": { zh: "公排、全球分红和礼池奖励按规则计入本轮额度，参考上限为本轮累计投入的三倍，不代表收益承诺。合约按对应订单或结算时的投入快照判断资格。", en: "Matrix, global dividend, and pool rewards count toward the current-round allowance under the rules. The reference cap is 3× the current-round investment; it is not a promise of returns. Eligibility is determined from the investment snapshot for the relevant order or settlement." },
+  "dialog.explore.a3": { zh: "矩阵、全球分红和礼池奖励按 BNB 等值共用终身额度，上限为全生命周期累计投入的三倍，不代表收益承诺。升级和复投付款扩容后，旧奖励仍按原有账本记录。", en: "Matrix, global dividends, and pool rewards share a lifetime allowance in BNB equivalent, capped at 3× lifetime investment. This is not a promise of returns. Upgrade and reinvestment payments expand capacity while previously recorded rewards remain on the ledger." },
   "dialog.explore.q4": { zh: "奖励如何领取？", en: "How do I claim rewards?" },
   "dialog.explore.a4": { zh: "可领取奖励由用户自行领取并支付 Gas；礼池奖励在对应周期结算后领取，锁仓代币只能领取已释放数量。", en: "Users claim available rewards themselves and pay gas. Pool rewards can be claimed after the corresponding period is settled; vested tokens can only be claimed as they are released." },
   "dialog.explore.close": { zh: "了解了", en: "Got It" },
@@ -171,7 +190,7 @@ const NAV_TRANSLATIONS = {
   "dialog.gameplay.step1.title": { zh: "连接并开通", en: "Connect and Activate" },
   "dialog.gameplay.step1.body": { zh: "连接钱包，可选填写推荐人；从 LV1 起逐级开通，价格以链上显示为准。", en: "Connect your wallet and optionally enter a referrer. Activate sequentially from LV1; on-chain prices are final." },
   "dialog.gameplay.step2.title": { zh: "奖励按规则分配", en: "Rewards Follow the Rules" },
-  "dialog.gameplay.step2.body": { zh: "每笔订单分配至不同奖励路线，按对应资格、周期及本轮额度规则计算。", en: "Each order is allocated across reward routes according to their eligibility, period, and current-round allowance rules." },
+  "dialog.gameplay.step2.body": { zh: "每笔订单按对应资格和周期分配奖励；矩阵、全球分红、礼池共用生命周期额度。", en: "Each order is allocated by eligibility and period; matrix, global dividends, and pools share the lifetime allowance." },
   "dialog.gameplay.step3.title": { zh: "查看并领取", en: "View and Claim" },
   "dialog.gameplay.step3.body": { zh: "奖励中心查看个人奖励；礼池奖励在“三羊礼池”领取，锁仓奖励按批次释放。", en: "View personal rewards in Rewards. Claim pool rewards in Gift Pools; vested rewards are released in batches." },
   "dialog.gameplay.order.title": { zh: "一笔订单 · 七路分配", en: "One Order · Seven Routes" },
@@ -209,19 +228,19 @@ const NAV_TRANSLATIONS = {
   "dialog.allocation.burnNote": { zh: "买币销毁，不作为用户奖励", en: "Tokens are purchased and burned, not paid as user rewards" },
   "dialog.allocation.close": { zh: "我知道了", en: "Got It" },
   "dialog.quota.title": { zh: "奖励额度规则", en: "Reward Allowance Rules" },
-  "dialog.quota.noWallet": { zh: "连接钱包后查看当前轮的实时额度。", en: "Connect your wallet to view the live allowance for this round." },
-  "dialog.quota.intro": { zh: "本轮封顶按累计投入 × 3 计算；当前进度见总览卡。下表为标准等级参考，金额均为 BNB。", en: "The round cap is 3× cumulative investment. See the Overview card for current progress. The table shows standard level references in BNB." },
+  "dialog.quota.noWallet": { zh: "连接钱包后查看生命周期共享额度。", en: "Connect your wallet to view the lifetime shared allowance." },
+  "dialog.quota.intro": { zh: "共享额度按全生命周期累计投入 × 3 计算；当前进度见总览卡。下表仅为标准等级投入参考，金额均为 BNB。", en: "The shared allowance is 3× lifetime investment. See the Overview card for current progress. The table is a reference for standard level investments in BNB." },
   "dialog.quota.levelReference": { zh: "等级额度参考", en: "Level Allowance Reference" },
   "dialog.quota.cumulativeTimes": { zh: "累计投入 × 3", en: "Cumulative Investment × 3" },
   "dialog.quota.level": { zh: "等级", en: "Level" },
   "dialog.quota.cumulative": { zh: "累计投入", en: "Cumulative Investment" },
   "dialog.quota.cap": { zh: "3 倍参考上限", en: "3× Reference Cap" },
-  "dialog.quota.tableNote": { zh: "按 LV1 起逐级购买计算；复投新轮同阶梯。不是每级独立额度，实际以本轮链上累计投入为准。", en: "Calculated from sequential purchases starting at LV1; a reinvestment round uses the same tiers. This is not a separate cap for each level; the on-chain cumulative investment for the round is authoritative." },
+  "dialog.quota.tableNote": { zh: "真实开通与每次复投付款都会累计计入；额度不按轮次重置，以链上终身账本为准。", en: "Real activations and every reinvestment payment count toward the same lifetime total. The allowance does not reset between rounds; the on-chain lifetime ledger is authoritative." },
   "dialog.quota.includedTitle": { zh: "计入封顶", en: "Counts Toward the Cap" },
   "dialog.quota.includedBody": { zh: "公排矩阵奖励、全球分红的 BNB 等值、三羊礼池奖励的 BNB 等值。", en: "Matrix rewards, global dividends in BNB equivalent, and gift pool rewards in BNB equivalent." },
   "dialog.quota.excludedTitle": { zh: "不计入封顶", en: "Excluded from the Cap" },
   "dialog.quota.excludedBody": { zh: "直推 BNB、团队 BNB、个人回购锁仓代币及销毁部分。", en: "Direct referral BNB, team BNB, payer buyback vesting tokens, and burned tokens." },
-  "dialog.quota.alert": { zh: "每轮独立计算。触发 3 倍封顶的该笔奖励可能使累计值略超上限；此后本轮公排、全球分红和礼池奖励停止计入额度。即使之后升级提高累计投入参考上限，也不会解除本轮已触发的封顶。已入账奖励不会清零，直推和团队奖励仍按各自规则计算；复投开启新轮后重新计算额度。代币奖励按 BNB 等值计入。", en: "Each round is calculated independently. The reward that reaches the 3× cap may bring the total slightly above it. After that, matrix, global dividend, and pool rewards stop counting toward this round's allowance. Later upgrades may raise the reference cap, but do not lift the cap already triggered for this round. Already credited rewards are not cleared; direct referral and team rewards continue under their own rules. A new reinvestment round starts a fresh allowance. Token rewards count by BNB equivalent." },
+  "dialog.quota.alert": { zh: "矩阵、全球分红和三羊礼池按 BNB 等值共用终身额度；额度不足时按合约规则截断。升级或复投付款会扩大总额度，但不会清除已计入奖励，也不会让旧奖励追溯使用新增额度。剩余尘埃低于 0.000000000001 BNB 时按耗尽处理。直推和团队奖励不计入共享额度。", en: "Matrix, global dividends, and the three gift pools share one lifetime allowance in BNB equivalent; rewards are capped when capacity runs out. Upgrade and reinvestment payments increase total capacity, but do not erase credited rewards or let old rewards use the added capacity retroactively. Remaining dust below 0.000000000001 BNB is treated as exhausted. Direct and team rewards are excluded." },
   "dialog.reinvest.title": { zh: "复投规则与奖励权重", en: "Reinvestment Rules & Reward Weight" },
   "dialog.reinvest.flowTitle": { zh: "完成真实 LV7 后，开启虚拟等级循环", en: "Complete Real LV7 to Begin the Virtual-Level Cycle" },
   "dialog.reinvest.flowAria": { zh: "复投等级 LV1 至 LV7", en: "Reinvestment levels LV1 through LV7" },
@@ -229,7 +248,7 @@ const NAV_TRANSLATIONS = {
   "dialog.reinvest.eligibilityTitle": { zh: "复投资格", en: "Eligibility" },
   "dialog.reinvest.eligibilityBody": { zh: "真实等级达到 LV7 后开放。完成 LV7 后，下一步可开启新一轮 LV1。", en: "Available after reaching real LV7. Once LV7 is complete, you can start a new round at LV1." },
   "dialog.reinvest.paymentTitle": { zh: "每级单独支付", en: "Pay Separately for Each Level" },
-  "dialog.reinvest.paymentBody": { zh: "每次按链上显示的等级价格另付 BNB，并由钱包确认；不会自动抵扣任何奖励，Gas 另计。", en: "Pay the on-chain price for each level separately and confirm it in your wallet. No rewards are automatically deducted. Gas is additional." },
+  "dialog.reinvest.paymentBody": { zh: "升级和复投均按链上显示的等级价格另付 BNB，并由钱包确认；不会自动抵扣奖励。结算队列处理中也可操作，Gas 另计。", en: "Upgrades and reinvestments are paid separately at the on-chain level price and confirmed in your wallet; rewards are never deducted. You can proceed while settlement queues are pending. Gas is additional." },
   "dialog.reinvest.weightTitle": { zh: "完成一整轮的额外权重", en: "Bonus Weight for Completing a Full Round" },
   "dialog.reinvest.weightGlobal": { zh: "全局分红", en: "Global Dividends" },
   "dialog.reinvest.weightPool5": { zh: "LV5 奖池", en: "LV5 Pool" },
@@ -237,9 +256,9 @@ const NAV_TRANSLATIONS = {
   "dialog.reinvest.weightPool7": { zh: "LV7 奖池", en: "LV7 Pool" },
   "dialog.reinvest.weightNote": { zh: "完成复投 LV7 后生效；全局分红从后续订单起计算，奖池权重计入对应未封账周期。", en: "Takes effect after completing reinvestment LV7. Global dividend weight applies to subsequent orders; pool weight applies to the corresponding periods that have not been finalized." },
   "dialog.reinvest.nextRoundTitle": { zh: "开启下一轮前", en: "Before Starting the Next Round" },
-  "dialog.reinvest.nextRoundBody": { zh: "上一轮矩阵奖励额度必须全部用完，才能支付并开启新一轮 LV1。", en: "The previous round's matrix reward allowance must be fully used before you can pay for and start a new LV1 round." },
+  "dialog.reinvest.nextRoundBody": { zh: "真实等级达到 LV7 且生命周期共享额度耗尽后，才可另行付款开启新一轮 LV1；无需等待结算队列追平。", en: "After reaching real LV7 and exhausting the lifetime shared allowance, you may pay separately to start a new LV1 round; settlement queues do not need to catch up first." },
   "dialog.reinvest.riskTitle": { zh: "收益提示", en: "Reward Disclaimer" },
-  "dialog.reinvest.riskBody": { zh: "额外权重不保证获得奖励。实际结果受后续订单、参与资格、池内资金和结算影响；达到本轮 3 倍封顶后，不再增加本轮完成奖励。", en: "Bonus weight does not guarantee rewards. Results depend on subsequent orders, eligibility, pool funds, and settlement. Once the round's 3× cap is reached, no further completed-round rewards are added." },
+  "dialog.reinvest.riskBody": { zh: "额外权重不保证获得奖励。实际结果受后续订单、参与资格、池内资金和结算影响；矩阵、全球分红与礼池共用终身额度，额度耗尽后暂停新增计奖，扩容后按规则恢复，停发期间不补发。", en: "Bonus weight does not guarantee rewards. Results depend on future orders, eligibility, pool funds, and settlement. Matrix, global dividends, and pools share a lifetime allowance; rewards pause when it is exhausted and resume under the rules after capacity expands, with no back pay for the paused period." },
   "home.hero.titleStart": { zh: "一份开礼，", en: "One gift." },
   "home.hero.titleEnd": { zh: "多重礼遇。", en: "More to explore." },
   "home.hero.line1": { zh: "公排礼赏 · 羊群分红 · 三羊礼池", en: "Matrix rewards · Dividends · Gift pools" },
@@ -266,9 +285,9 @@ const NAV_TRANSLATIONS = {
   "sidebar.rules": { zh: "了解羊礼机制", en: "How Goat Fortunes Works" },
   "home.account.title": { zh: "我的礼遇", en: "My Rewards" },
   "home.metric.level": { zh: "当前等级", en: "Current Level" },
-  "home.metric.remainingCap": { zh: "本轮剩余参考额度", en: "Remaining Round Allowance" },
-  "home.metric.accounted": { zh: "已计入", en: "Counted" },
-  "home.metric.referenceCap": { zh: "3 倍参考上限", en: "3× Reference Cap" },
+  "home.metric.remainingCap": { zh: "共享剩余额度", en: "Shared Allowance Remaining" },
+  "home.metric.accounted": { zh: "已计入共享额度", en: "Counted Toward Shared Cap" },
+  "home.metric.referenceCap": { zh: "终身投入 × 3", en: "Lifetime Investment × 3" },
   "home.metric.claimableBnb": { zh: "当前可领取 BNB", en: "Claimable BNB" },
   "home.metric.bnbSources": { zh: "直推、矩阵、团队及最近一期礼池", en: "Direct, matrix, team, and latest pool rewards" },
   "home.metric.claimableToken": { zh: "当前可领取项目代币", en: "Claimable Project Tokens" },
@@ -342,13 +361,26 @@ const NAV_TRANSLATIONS = {
   "pools.settlement.button.processing": { zh: "正在推进…", en: "Advancing…" },
   "pools.settlement.button.advance": { zh: "推进结算", en: "Advance Settlement" },
   "pools.settlement.button.none": { zh: "暂无待推进", en: "Nothing to Advance" },
+  "pools.dividend.connect": { zh: "连接钱包后查看全球分红队列", en: "Connect wallet to check global dividend queue" },
+  "pools.dividend.checking": { zh: "正在读取全球分红队列…", en: "Reading global dividend queue…" },
+  "pools.dividend.ready": { zh: "全球分红队列已追到当前结算边界", en: "Global dividend queue is caught up to the current settlement boundary" },
+  "pools.dividend.pending": { zh: "全球分红仍有待处理记录，可再次推进", en: "Global dividend entries remain; advance again" },
+  "pools.dividend.swapBlocked": { zh: "换币重试队列仍有待处理任务，分红暂未推进", en: "Swap retry jobs remain; dividend queue was not advanced" },
+  "pools.dividend.readFailed": { zh: "全球分红状态读取失败，请刷新重试", en: "Could not read dividend queue status. Refresh and retry" },
+  "pools.dividend.button.connect": { zh: "连接钱包后推进全球分红", en: "Connect wallet to advance dividends" },
+  "pools.dividend.button.action": { zh: "推进全球分红", en: "Advance Global Dividends" },
+  "pools.dividend.button.processing": { zh: "全球分红处理中…", en: "Advancing dividends…" },
+  "pools.dividend.button.caughtUp": { zh: "全球分红已追平", en: "Dividends Caught Up" },
   "home.runtime.notConnected": { zh: "未连接", en: "Not Connected" },
   "home.runtime.connectRead": { zh: "连接钱包后读取", en: "Connect wallet to load" },
   "home.runtime.firstLevel": { zh: "首次开通 · LV1", en: "First activation · LV1" },
   "home.runtime.notClaimable": { zh: "非可领取余额", en: "Not claimable" },
   "home.runtime.capReadFailed": { zh: "封顶状态读取失败，请刷新", en: "Could not load cap status. Refresh to retry." },
-  "home.runtime.capReached": { zh: "本轮已封顶 · 非可领取余额", en: "Round cap reached · Not claimable" },
-  "home.runtime.levelInvested": { zh: "本轮累计投入 {amount}", en: "Round investment {amount}" },
+  "home.runtime.capReached": { zh: "共享额度已耗尽 · 非可领取余额", en: "Shared allowance exhausted · Not claimable" },
+  "home.runtime.levelInvested": { zh: "终身累计投入 {amount}", en: "Lifetime investment {amount}" },
+  "home.runtime.settlementReady": { zh: "奖励结算队列已追上", en: "Reward settlement queue is caught up" },
+  "home.runtime.settlementPending": { zh: "奖励结算队列处理中，不影响升级或复投", en: "Reward settlement is pending; upgrades and reinvestments remain available" },
+  "home.runtime.settlementReadFailed": { zh: "结算状态暂不可读，不影响升级或复投", en: "Settlement status is unavailable; upgrades and reinvestments remain available" },
   "home.runtime.levelStart": { zh: "从 LV1 开始，逐级解锁", en: "Start at LV1 and unlock levels in order" },
   "home.runtime.nextTier": { zh: "下一阶 · LV{level}", en: "Next · LV{level}" },
   "home.runtime.firstActivate": { zh: "首次开通 · LV{level}", en: "First activation · LV{level}" },
@@ -356,7 +388,7 @@ const NAV_TRANSLATIONS = {
   "home.runtime.activate": { zh: "开通 LV{level}", en: "Activate LV{level}" },
   "home.runtime.maxLevel": { zh: "已满级", en: "Max Level" },
   "home.runtime.reinvestAvailable": { zh: "达到真实 LV7 后可复投；新一轮从 LV1 开始", en: "Reinvestment unlocks at real LV7; each new round starts at LV1" },
-  "home.runtime.reinvestCapPending": { zh: "新一轮目标：LV1 · 等待上一轮矩阵额度用完", en: "New round target: LV1 · Waiting for the previous round's matrix allowance" },
+  "home.runtime.reinvestCapPending": { zh: "新一轮目标：LV1 · 等待生命周期共享额度耗尽", en: "New round target: LV1 · Waiting for lifetime shared allowance to be exhausted" },
   "home.runtime.reinvestNext": { zh: "本次复投目标 · LV{level}", en: "This reinvestment target · LV{level}" },
   "home.runtime.reinvestUnavailable": { zh: "当前不可复投", en: "Reinvestment unavailable" },
   "home.runtime.reinvestProgressNotStarted": { zh: "真实等级 LV7（固定） · 复投尚未开始", en: "Real level LV7 (fixed) · Reinvestment not started" },
@@ -496,7 +528,7 @@ const NAV_TRANSLATIONS = {
   "rewards.summary.claimableToken": { zh: "可领取项目代币", en: "Claimable Project Tokens" },
   "rewards.summary.tokenNote": { zh: "全球分红与最近结束礼池周期；不含更早未领取周期及独立锁仓批次", en: "Global dividends and the latest completed pool period. Earlier unclaimed periods and separate vesting batches are excluded." },
   "claim.direct.title": { zh: "领取直推与矩阵奖励", en: "Claim Direct & Matrix Rewards" },
-  "claim.direct.intro": { zh: "本次只领取直推与矩阵 BNB，不包含团队、联创、全球分红、礼池或锁仓奖励。本轮剩余额度为 0 只会停止新增相关奖励，不影响已入账的可领取余额。", en: "This claims direct and matrix BNB only. Team, founder, global dividend, pool, and vesting rewards are excluded. A zero remaining round allowance only stops new eligible rewards; it does not block rewards already credited for claiming." },
+  "claim.direct.intro": { zh: "本次只领取直推与矩阵 BNB，不包含团队、联创、全球分红、礼池或锁仓奖励。共享剩余额度为 0 只会停止新增的共享额度奖励，不影响已入账的可领取余额。", en: "This claims direct and matrix BNB only. Team, founder, global dividend, pool, and vesting rewards are excluded. A zero shared allowance only stops new rewards counted toward that cap; it does not block rewards already credited for claiming." },
   "claim.direct.direct": { zh: "直推奖励：", en: "Direct rewards: " },
   "claim.direct.matrix": { zh: "矩阵奖励：", en: "Matrix rewards: " },
   "claim.direct.total": { zh: "合计：", en: "Total: " },
@@ -752,6 +784,7 @@ $$('[data-i18n]').forEach((element) => {
     });
   }
   if (activeView === "matrix") applyMatrixLanguage();
+  if (activeView === "pools") refreshGlobalDividendSettlementStatus();
   if (activeView === "rewards") {
     if (chainData && rewardFilter !== "lock") renderRewards(chainData);
     else if (chainData && rewardFilter === "lock") renderLockRewardsLanguage();
@@ -880,6 +913,7 @@ let founderClaimInProgress = false;
 let selectedFounderClaimDay = null;
 let poolClaimInProgress = false;
 let settlementInProgress = false;
+let globalDividendSettlementInProgress = false;
 let taxProcessInProgress = false;
 let taxRefreshInProgress = false;
 let taxRefreshCooldownUntil = 0;
@@ -1092,6 +1126,12 @@ function clearWalletData() {
     settlementButton.textContent = settlementButtonLabel(null, false);
   }
   text("#settlement-queue-status", NAV_TRANSLATIONS["pools.settlement.connect"][currentLanguage]);
+  const dividendButton = $("#settle-global-dividend");
+  if (dividendButton) {
+    dividendButton.disabled = true;
+    dividendButton.textContent = NAV_TRANSLATIONS["pools.dividend.button.connect"][currentLanguage];
+  }
+  text("#global-dividend-settlement-status", NAV_TRANSLATIONS["pools.dividend.connect"][currentLanguage]);
 
   renderLevels();
 }
@@ -1115,8 +1155,9 @@ function renderTaxPoolBalances(treasury) {
     return;
   }
 
-  const batch = treasury.processableTaxBatch;
-  const hasBatch = Boolean(batch && batch.amount > 0n);
+  const batches = treasury.processableTaxBatches || [];
+  const batchTotal = batches.reduce((sum, batch) => sum + batch.amount, 0n);
+  const hasBatch = batches.length > 0 && batchTotal > 0n;
   const scanFailed = Boolean(treasury.taxScanError);
   const pending = formatBNB(treasury.pendingTax);
   text("#tax-pending-balance", treasury.pendingTax === 0n
@@ -1124,7 +1165,7 @@ function renderTaxPoolBalances(treasury) {
     : scanFailed
       ? t("tax.pending.scanFailed").replace("{amount}", pending)
       : hasBatch
-        ? t("tax.pending.processable").replace("{pending}", pending).replace("{amount}", formatBNB(batch.amount))
+        ? t("tax.pending.processable").replace("{pending}", pending).replace("{count}", String(batches.length)).replace("{amount}", formatBNB(batchTotal))
         : !treasury.taxScanned
           ? t("tax.pending.refreshToFind").replace("{amount}", pending)
           : t("tax.pending.noneFound").replace("{amount}", pending).replace("{limit}", treasury.scanLimited ? t("tax.pending.scanLimit") : ""));
@@ -1135,7 +1176,9 @@ function renderTaxPoolBalances(treasury) {
         : scanFailed ? "tax.button.scanFailed"
           : treasury.pendingTax === 0n ? "tax.button.none"
             : treasury.taxScanned ? "tax.button.noBatch" : "tax.button.refreshFirst";
-    processButton.textContent = t(key);
+    processButton.textContent = hasBatch && !taxProcessInProgress
+      ? t(key).replace("{count}", String(batches.length))
+      : t(key);
   }
 }
 
@@ -1155,20 +1198,21 @@ async function refreshTaxData() {
     const [prizeAddress, rewardsAddress, pendingTax] = await Promise.all([
       vault.prizePool(), vault.rewardDistributor(), vault.totalPendingTax()
     ]);
-    let taxScan = { batch: null, scanLimited: false, nextEpoch: 0n };
+    let taxScan = { batches: [], scanLimited: false, nextEpoch: 0n };
     if (pendingTax > 0n) {
       const prize = new ethers.Contract(prizeAddress, SETTLEMENT_POOL_ABI, readProvider);
       const rewardsContract = new ethers.Contract(rewardsAddress, SETTLEMENT_REWARDS_ABI, readProvider);
+      const batchLimit = Number(await vault.MAX_TAX_REVENUE_BATCH_SIZE());
       taxScan = await findProcessableTaxBatch(
         vault, prize, rewardsContract, currentEpoch, currentFounderDay,
-        chainData?.treasury?.scanNextEpoch ?? 0n
+        chainData?.treasury?.scanNextEpoch ?? 0n, batchLimit
       );
     }
     if (requestedAccount !== account) return;
     chainData = {
       ...(chainData ?? {}),
       treasury: {
-        readable: true, pendingTax, processableTaxBatch: taxScan.batch,
+        readable: true, pendingTax, processableTaxBatches: taxScan.batches,
         scanLimited: taxScan.scanLimited, scanNextEpoch: taxScan.nextEpoch,
         taxScanError: false, taxScanned: true
       }
@@ -1196,14 +1240,14 @@ async function refreshTaxData() {
   }
 }
 
-async function findProcessableTaxBatch(vault, prize, rewardsContract, currentEpoch, currentFounderDay, scanFromEpoch = 0n) {
+async function findProcessableTaxBatch(vault, prize, rewardsContract, currentEpoch, currentFounderDay, scanFromEpoch = 0n, maxBatches = 5) {
   const [nextBNBEpoch, nextTokenEpoch, nextFounderDay] = await Promise.all([
     prize.nextEpochToSettle(), prize.nextTokenEpochToSettle(), rewardsContract.nextFounderDayToSettle()
   ]);
   const contractFirstEpoch = nextBNBEpoch > nextTokenEpoch ? nextBNBEpoch : nextTokenEpoch;
   const firstEpoch = contractFirstEpoch > scanFromEpoch ? contractFirstEpoch : scanFromEpoch;
   if (firstEpoch > currentEpoch || nextFounderDay > currentFounderDay) {
-    return { batch: null, scanLimited: false, nextEpoch: firstEpoch };
+    return { batches: [], scanLimited: false, nextEpoch: firstEpoch };
   }
 
   const lastEpoch = currentEpoch < firstEpoch + 63n ? currentEpoch : firstEpoch + 63n;
@@ -1219,18 +1263,22 @@ async function findProcessableTaxBatch(vault, prize, rewardsContract, currentEpo
     }
   }
 
-  for (let offset = 0; offset < candidates.length; offset += 16) {
+  const batches = [];
+  const batchLimit = Math.max(1, maxBatches);
+  for (let offset = 0; offset < candidates.length && batches.length < batchLimit; offset += 16) {
     const results = await Promise.all(candidates.slice(offset, offset + 16).map(async (candidate) => ({
       ...candidate,
       amount: await vault.pendingTaxByFounderDay(candidate.epoch, candidate.day)
     })));
-    const match = results.find((item) => item.amount > 0n);
-    if (match) return { batch: match, scanLimited: lastEpoch < currentEpoch, nextEpoch: match.epoch };
+    for (const result of results) {
+      if (result.amount > 0n) batches.push(result);
+      if (batches.length === batchLimit) break;
+    }
   }
   return {
-    batch: null,
+    batches,
     scanLimited: lastEpoch < currentEpoch,
-    nextEpoch: lastEpoch < currentEpoch ? lastEpoch + 1n : lastEpoch
+    nextEpoch: batches.length ? batches[0].epoch : lastEpoch < currentEpoch ? lastEpoch + 1n : lastEpoch
   };
 }
 
@@ -1322,7 +1370,7 @@ function renderReinvestProgress(data = chainData) {
 function applyOverviewDynamicLanguage(data = chainData) {
   const t = (key) => NAV_TRANSLATIONS[key][currentLanguage];
   renderReinvestProgress(data);
-  if (!data?.player || data.roundPaid === undefined || data.roundEquivalent === undefined || !data.reinvest) {
+  if (!data?.player || data.lifetimePaid === undefined || data.lifetimeRewardEquivalent === undefined || data.lifetimeRewardCapacity === undefined || data.remainingRewardCapacity === undefined || !data.reinvest) {
     if (!data) {
       text("#level-metric", t("home.runtime.notConnected"));
       text("#level-desc", t("home.runtime.connectRead"));
@@ -1334,6 +1382,8 @@ function applyOverviewDynamicLanguage(data = chainData) {
       const settlementButton = $("#settle-world-epoch");
       if (settlementButton) { settlementButton.textContent = settlementButtonLabel(null, false); settlementButton.disabled = true; }
       text("#reinvest-next-label", t("rewards.records.connect"));
+      const settlementStatus = $("#upgrade-settlement-status");
+      if (settlementStatus) { settlementStatus.hidden = true; settlementStatus.textContent = ""; }
       const nextButton = $("#next-level-button");
       if (nextButton) { nextButton.textContent = t("home.runtime.connectRead"); nextButton.disabled = true; }
       const reinvestButton = $("#reinvest-button");
@@ -1344,14 +1394,14 @@ function applyOverviewDynamicLanguage(data = chainData) {
 
   const level = Number(data.player.level);
   const nextLevel = Number(data.player.nextLevel);
-  const cap = data.roundPaid * 3n;
+  const cap = data.lifetimeRewardCapacity;
   text("#level-metric", level ? `LV${level}` : t("home.runtime.notConnected"));
   text("#level-desc", level
-    ? t("home.runtime.levelInvested").replace("{amount}", formatBNB(data.roundPaid))
+    ? t("home.runtime.levelInvested").replace("{amount}", formatBNB(data.lifetimePaid))
     : t("home.runtime.levelStart"));
-  text("#remaining-cap-status", data.roundCapReached === null
+  text("#remaining-cap-status", data.remainingRewardCapacity === null
     ? t("home.runtime.capReadFailed")
-    : data.roundCapReached || data.roundEquivalent >= cap ? t("home.runtime.capReached") : t("home.runtime.notClaimable"));
+    : data.remainingRewardCapacity === 0n ? t("home.runtime.capReached") : t("home.runtime.notClaimable"));
   text("#next-level-label", nextLevel
     ? (level ? t("home.runtime.nextTier") : t("home.runtime.firstActivate")).replace("{level}", nextLevel)
     : t("home.runtime.realMax"));
@@ -1359,6 +1409,13 @@ function applyOverviewDynamicLanguage(data = chainData) {
   if (nextButton) {
     nextButton.textContent = nextLevel ? t("home.runtime.activate").replace("{level}", nextLevel) : t("home.runtime.maxLevel");
     nextButton.disabled = !nextLevel;
+  }
+  const settlementStatus = $("#upgrade-settlement-status");
+  if (settlementStatus) {
+    settlementStatus.hidden = level === 0;
+    settlementStatus.textContent = level === 0 ? "" : t(data.settlementCaughtUp === true
+      ? "home.runtime.settlementReady"
+      : data.settlementCaughtUp === false ? "home.runtime.settlementPending" : "home.runtime.settlementReadFailed");
   }
   const reinvestLevel = Number(data.reinvest.nextLevel);
   const canStartReinvest = level === 7 && reinvestLevel > 0 && (reinvestLevel !== 1 || data.reinvest.canStartRound);
@@ -1395,17 +1452,15 @@ function renderChainData() {
   }
   text("#level-metric", level ? `LV${level}` : "未开通");
   text("#level-desc", level
-    ? `本轮累计投入 ${formatBNB(data.roundPaid)}`
+    ? `终身累计投入 ${formatBNB(data.lifetimePaid)}`
     : "从 LV1 开始，逐级解锁");
-  const cap = data.roundPaid * 3n;
-  const remainingCap = data.roundCapReached || data.roundEquivalent >= cap
-    ? 0n : cap - data.roundEquivalent;
-  text("#remaining-cap-metric", data.roundCapReached === null ? "读取失败" : formatBNB(remainingCap));
-  text("#cap-accounted", formatBNB(data.roundEquivalent));
+  const cap = data.lifetimeRewardCapacity;
+  text("#remaining-cap-metric", data.remainingRewardCapacity === null ? "读取失败" : formatBNB(data.remainingRewardCapacity));
+  text("#cap-accounted", formatBNB(data.lifetimeRewardEquivalent));
   text("#cap-reference", formatBNB(cap));
-  text("#remaining-cap-status", data.roundCapReached === null
-    ? "封顶状态读取失败，请刷新"
-    : data.roundCapReached ? "本轮已封顶 · 非可领取余额" : "非可领取余额");
+  text("#remaining-cap-status", data.remainingRewardCapacity === null
+    ? "共享额度读取失败，请刷新"
+    : data.remainingRewardCapacity === 0n ? "共享额度已耗尽 · 非可领取余额" : "非可领取余额");
   text("#claim-metric", formatBNB(totalClaimableBNB(data)));
   text("#token-claim-label",
     formatToken(totalClaimableTokens(data), data.tokenDecimals, data.tokenSymbol));
@@ -1419,13 +1474,20 @@ function renderChainData() {
     nextLevelButton.textContent = nextLevel ? `开通 LV${nextLevel}` : "已满级";
     nextLevelButton.disabled = !nextLevel;
   }
+  const settlementStatus = $("#upgrade-settlement-status");
+  if (settlementStatus) {
+    settlementStatus.hidden = level === 0;
+    settlementStatus.textContent = level === 0 ? "" : NAV_TRANSLATIONS[data.settlementCaughtUp === true
+      ? "home.runtime.settlementReady"
+      : data.settlementCaughtUp === false ? "home.runtime.settlementPending" : "home.runtime.settlementReadFailed"][currentLanguage];
+  }
   const reinvestLevel = Number(data.reinvest.nextLevel);
   const canStartReinvest = level === 7 && reinvestLevel > 0 &&
     (reinvestLevel !== 1 || data.reinvest.canStartRound);
   const reinvestLabel = level < 7
     ? NAV_TRANSLATIONS["home.runtime.reinvestAvailable"][currentLanguage]
     : reinvestLevel === 1 && !data.reinvest.canStartRound
-      ? NAV_TRANSLATIONS["home.runtime.reinvestCapPending"][currentLanguage]
+        ? NAV_TRANSLATIONS["home.runtime.reinvestCapPending"][currentLanguage]
       : reinvestLevel > 0
         ? NAV_TRANSLATIONS["home.runtime.reinvestNext"][currentLanguage].replace("{level}", reinvestLevel)
         : NAV_TRANSLATIONS["home.runtime.reinvestUnavailable"][currentLanguage];
@@ -1943,6 +2005,7 @@ function renderLevels(data = chainData) {
   const tier = selectedTier;
   const owned = tier <= level;
   const isNext = Boolean(player && nextLevel && tier === nextLevel);
+  const activationLabel = owned ? t("levels.runtime.owned") : isNext ? t("levels.runtime.activate").replace("{tier}", tier) : t("levels.runtime.sequentialRequired");
   const price = isNext && player
     ? ethers.formatEther(player.nextPrice)
     : FEES[tier - 1].toFixed(2);
@@ -1960,7 +2023,7 @@ function renderLevels(data = chainData) {
     <div class="tier-cost">
       <strong>${price}<small> BNB</small></strong>
       <p>${isNext ? t("levels.runtime.nextPrice") : t("levels.runtime.protocolFee")}</p>
-      <button class="button ${isNext ? "button-gold" : "button-ghost"}" data-action="activate" ${isNext ? "" : "disabled"}>${owned ? t("levels.runtime.owned") : isNext ? t("levels.runtime.activate").replace("{tier}", tier) : t("levels.runtime.sequentialRequired")}</button>
+      <button class="button ${isNext ? "button-gold" : "button-ghost"}" data-action="activate" ${isNext ? "" : "disabled"}>${activationLabel}</button>
     </div>`;
 }
 
@@ -2524,10 +2587,46 @@ async function triggerWorldSettlement() {
   }
 }
 
+async function triggerGlobalDividendSettlement() {
+  if (globalDividendSettlementInProgress || !account) return;
+  globalDividendSettlementInProgress = true;
+  renderGlobalDividendSettlementStatus(null);
+  try {
+    const network = await provider.getNetwork();
+    if (network.chainId !== CONFIG.chainId) throw new Error("请在钱包中手动切换到 BSC 测试网。");
+    const signer = await provider.getSigner();
+    if ((await signer.getAddress()).toLowerCase() !== account.toLowerCase()) {
+      throw new Error("钱包账户已变化，请重新连接并刷新数据。");
+    }
+    const vault = new ethers.Contract(CONFIG.vault, VAULT_ABI, signer);
+    const transaction = await vault.settleGlobalDividendOrders(MAX_GLOBAL_DIVIDEND_ENTRIES_PER_CALL);
+    const shortHash = `${transaction.hash.slice(0, 10)}…${transaction.hash.slice(-8)}`;
+    text("#global-dividend-settlement-status", `交易已提交，等待 BSC 确认：${shortHash}`);
+    $("#global-dividend-settlement-status")?.setAttribute("title", transaction.hash);
+    await transaction.wait();
+
+    const state = await readGlobalDividendSettlementState();
+    renderGlobalDividendSettlementStatus(state);
+    const message = state.pendingSwapRetryJobs > 0n
+      ? NAV_TRANSLATIONS["pools.dividend.swapBlocked"][currentLanguage]
+      : NAV_TRANSLATIONS[state.caughtUp ? "pools.dividend.ready" : "pools.dividend.pending"][currentLanguage];
+    text("#global-dividend-settlement-status", message);
+    notify(message);
+  } catch (error) {
+    const message = error?.code === 4001 || error?.code === "ACTION_REJECTED"
+      ? currentLanguage === "en" ? "You cancelled the settlement transaction." : "你已在钱包中取消本次全球分红结算。"
+      : error?.shortMessage || error?.reason || error?.message || NAV_TRANSLATIONS["pools.dividend.readFailed"][currentLanguage];
+    text("#global-dividend-settlement-status", message);
+    notify(message);
+  } finally {
+    globalDividendSettlementInProgress = false;
+    await refreshGlobalDividendSettlementStatus();
+  }
+}
+
 function showTaxProcessDialog() {
   const t = (key) => NAV_TRANSLATIONS[key][currentLanguage];
-  const batches = chainData?.treasury?.processableTaxBatches ||
-    (chainData?.treasury?.processableTaxBatch ? [chainData.treasury.processableTaxBatch] : []);
+  const batches = chainData?.treasury?.processableTaxBatches || [];
   if (!account || batches.length === 0) {
     notify(t("tax.error.noBatch"));
     return;
@@ -2554,8 +2653,8 @@ function showTaxProcessDialog() {
 
 async function processPendingTaxRevenue() {
   if (taxProcessInProgress) return;
-  const batch = chainData?.treasury?.processableTaxBatch;
-  if (!batch || batch.amount === 0n) return notify("当前没有可处理税收，请刷新后重试。");
+  const batches = chainData?.treasury?.processableTaxBatches || [];
+  if (!batches.length) return notify("当前没有可处理税收，请刷新后重试。");
   taxProcessInProgress = true;
   const button = $("#tax-process-confirm");
   const spinner = button?.querySelector(".button-spinner");
@@ -2574,33 +2673,64 @@ async function processPendingTaxRevenue() {
     const signer = await provider.getSigner();
     if ((await signer.getAddress()).toLowerCase() !== account.toLowerCase()) throw new Error("钱包账户已变化，请重新连接。");
     const vault = new ethers.Contract(CONFIG.vault, VAULT_ABI, signer);
-    const currentAmount = await readProvider.call({
-      to: CONFIG.vault,
-      data: vault.interface.encodeFunctionData("pendingTaxByFounderDay", [batch.epoch, batch.day])
-    }).then((result) => BigInt(result));
-    if (currentAmount === 0n || currentAmount !== batch.amount) {
+    const batchLimit = Number(await vault.MAX_TAX_REVENUE_BATCH_SIZE());
+    const selected = batches.slice(0, batchLimit);
+    const currentAmounts = await Promise.all(selected.map((batch) =>
+      vault.pendingTaxByFounderDay(batch.epoch, batch.day)
+    ));
+    if (currentAmounts.some((amount, index) => amount === 0n || amount !== selected[index].amount)) {
       await refreshChainData();
-      throw new Error("该税收批次金额已变化，已刷新数据，请重新确认。");
+      throw new Error("部分税收批次金额已变化，数据已刷新，请重新确认。");
     }
-    text("#tax-process-status", `正在预检周期 ${batch.epoch}、联创日 ${batch.day} 的税收批次…`);
+
+    const epochs = selected.map((batch) => batch.epoch);
+    const founderDays = selected.map((batch) => batch.day);
+    const expectedTotal = currentAmounts.reduce((sum, amount) => sum + amount, 0n);
+    text("#tax-process-status", `正在预检 ${selected.length} 个税收批次…`);
+    let preview;
     try {
-      await vault.processTaxRevenue.staticCall(batch.epoch, batch.day);
+      preview = await vault.processTaxRevenueBatch.staticCall(epochs, founderDays);
     } catch (preflightError) {
       const detail = taxProcessErrorMessage(preflightError);
       await refreshChainData();
       throw new Error(`链上预检未通过：${detail}。尚未打开钱包，也未发送交易。`);
     }
-    text("#tax-process-status", `预检通过，将处理 ${formatBNB(currentAmount)}。请在钱包中核对合约与 Gas，并手动确认。`);
+    const expectedProcessed = BigInt(preview.processedCount ?? preview[0]);
+    const expectedFailed = BigInt(preview.failedCount ?? preview[1]);
+    if (expectedProcessed === 0n) {
+      const selectors = preview.failureSelectors ?? preview[3] ?? [];
+      const detail = selectors.filter((selector) => selector !== "0x00000000").join("、");
+      throw new Error(`预检显示所选批次均无法分配${detail ? `（${detail}）` : ""}，未发送交易。请刷新后重试。`);
+    }
+    const previewTotal = BigInt(preview.totalAmount ?? preview[2]);
+    const previewMessage = currentLanguage === "en"
+      ? `Preflight: ${expectedProcessed} batches ready, ${expectedFailed} isolated failures, total ${formatBNB(previewTotal || expectedTotal)}. Review gas and confirm in your wallet.`
+      : `预检通过：预计成功 ${expectedProcessed} 批，隔离失败 ${expectedFailed} 批，合计 ${formatBNB(previewTotal || expectedTotal)}。请在钱包中核对 Gas 并手动确认。`;
+    text("#tax-process-status", previewMessage);
     setLoading(true, "等待钱包确认…");
-    const transaction = await vault.processTaxRevenue(batch.epoch, batch.day);
+    const transaction = await vault.processTaxRevenueBatch(epochs, founderDays);
     const shortHash = `${transaction.hash.slice(0, 10)}…${transaction.hash.slice(-8)}`;
     text("#tax-process-status", `交易已提交，等待 BSC 确认：${shortHash}`);
     $("#tax-process-status")?.setAttribute("title", transaction.hash);
     setRuntimeTranslation(label, "tax.status.waitingChain");
     setLoading(true, NAV_TRANSLATIONS["tax.status.waitingChain"][currentLanguage]);
-    await transaction.wait();
+    const receipt = await transaction.wait();
+    let outcome;
+    for (const log of receipt.logs) {
+      try {
+        const parsed = vault.interface.parseLog(log);
+        if (parsed?.name === "TaxRevenueBatchProcessed") { outcome = parsed.args; break; }
+      } catch {}
+    }
+    const processed = outcome ? BigInt(outcome.processedCount) : expectedProcessed;
+    const failed = outcome ? BigInt(outcome.failedCount) : expectedFailed;
+    const amount = outcome ? BigInt(outcome.totalAmount) : previewTotal;
+    const resultMessage = currentLanguage === "en"
+      ? `Confirmed: ${processed} batches distributed, ${failed} failed items isolated, total ${formatBNB(amount)}.`
+      : `分配已确认：成功 ${processed} 批，${failed} 批失败并已隔离，实际分配 ${formatBNB(amount)}。`;
+    text("#tax-process-status", resultMessage);
     $("#app-dialog")?.close();
-    notify("税收分配已确认，正在刷新链上余额。");
+    notify(resultMessage);
     await refreshChainData();
   } catch (error) {
     const message = error?.code === 4001 || error?.code === "ACTION_REJECTED"
@@ -3056,14 +3186,14 @@ function showReinvestDialog() {
   const status = chainData.reinvest;
   const nextLevel = Number(status.nextLevel);
   if (realLevel !== 7 || !nextLevel || (nextLevel === 1 && !status.canStartRound)) {
-    notify("当前未满足复投条件；新一轮还需上一轮矩阵额度用完。");
+    notify("当前未满足复投条件；新一轮需生命周期共享额度耗尽。");
     return;
   }
   const startsRound = nextLevel === 1;
   text("#dialog-title", startsRound ? "开启复投新一轮" : `确认复投 LV${nextLevel}`);
   const content = $("#dialog-content");
   if (!content) return notify("无法打开复投确认窗口。");
-  content.innerHTML = `<p class="dialog-text">${startsRound ? "上一轮矩阵奖励额度已用完，可以开始新一轮。" : "复投将按链上顺序购买下一虚拟等级。"}</p>
+  content.innerHTML = `<p class="dialog-text">${startsRound ? "生命周期共享额度已耗尽，可以另行付款开启新一轮。" : "复投将按链上顺序购买下一虚拟等级。"}</p>
     <p class="dialog-text">真实等级需保持 LV7。此次由你通过钱包另行支付，不会自动扣除任何待领取奖励。</p>
     <p class="dialog-text">复投等级：<strong>LV${nextLevel}</strong><br>需支付：<strong>${ethers.formatEther(status.nextPrice)} BNB</strong>（Gas 另计）</p>
     <p class="dialog-text" id="reinvest-status" role="status">提交前会重新核对链上资格和金额。</p>
@@ -3124,9 +3254,7 @@ async function purchaseReinvest() {
     notify(`复投 LV${nextLevel} 已确认，正在刷新链上状态。`);
     await refreshChainData();
   } catch (error) {
-    const message = error?.code === 4001 || error?.code === "ACTION_REJECTED"
-      ? "你已在钱包中取消本次复投。"
-      : error?.shortMessage || error?.reason || error?.message || "复投失败，请刷新后重试。";
+    const message = transactionErrorMessage(error, "reinvest");
     text("#reinvest-status", message);
     notify(message);
   } finally {
@@ -3148,6 +3276,41 @@ function setRuntimeTranslation(selector, key, values = {}) {
   element.dataset.runtimeI18n = key;
   element.dataset.runtimeValues = JSON.stringify(values);
   element.textContent = runtimeTranslation(key, values);
+}
+
+function transactionErrorMessage(error, action) {
+  const messages = {
+    MatrixAllowanceNotExhausted: ["生命周期共享额度尚未耗尽，暂不能开启复投新一轮。", "The lifetime shared allowance is not exhausted, so a new reinvestment round cannot start yet."],
+    IncorrectPayment: ["支付金额与链上当前等级价格不一致，请刷新后重试。", "The payment does not match the current on-chain level price. Refresh and try again."],
+    ReinvestRequiresMaxLevel: ["需要先达到真实 LV7，才能复投。", "Real LV7 is required before reinvesting."],
+    MaxLevelReached: ["真实等级已满，无法继续升级。", "The real level is already at the maximum."],
+    InvalidLevel: ["当前等级状态无效，请刷新链上数据后重试。", "The current level state is invalid. Refresh on-chain data and try again."],
+    InvalidReferrer: ["邀请码无效，或不能使用自己的邀请码。", "The invite code is invalid, or you cannot use your own code."],
+    ReferrerAlreadyBound: ["推荐关系已绑定，不能再次修改。", "A referrer is already bound and cannot be changed."]
+  };
+  if (error?.code === 4001 || error?.code === "ACTION_REJECTED") {
+    return currentLanguage === "en" ? "You cancelled this transaction in your wallet." : "你已在钱包中取消本次交易。";
+  }
+  const rawMessage = [error?.shortMessage, error?.reason, error?.message].filter(Boolean).join(" ");
+  if (error?.code === "INSUFFICIENT_FUNDS" || /insufficient funds|insufficient balance/i.test(rawMessage)) {
+    return currentLanguage === "en" ? "Insufficient BNB for the payment and gas." : "BNB 余额不足，无法覆盖付款金额和 Gas。";
+  }
+  if (error?.code === "NETWORK_ERROR" || error?.code === "SERVER_ERROR") {
+    return currentLanguage === "en" ? "Network or RPC connection failed. Check the network and refresh." : "网络或 RPC 连接异常，请检查网络后刷新重试。";
+  }
+
+  const revertData = [error?.data, error?.error?.data, error?.info?.error?.data, error?.cause?.data]
+    .find((value) => typeof value === "string" && value.startsWith("0x") && value.length >= 10);
+  let errorName;
+  if (revertData) {
+    try { errorName = BUSINESS_ERROR_INTERFACE.parseError(revertData)?.name; } catch {}
+  }
+  if (!errorName) errorName = Object.keys(messages).find((name) => rawMessage.includes(name));
+  if (errorName && messages[errorName]) return messages[errorName][currentLanguage === "en" ? 1 : 0];
+  const actionName = action === "reinvest" ? (currentLanguage === "en" ? "Reinvestment" : "复投") : (currentLanguage === "en" ? "Upgrade" : "升级");
+  return currentLanguage === "en"
+    ? actionName + " failed on-chain. Refresh eligibility and price, then try again."
+    : actionName + "未通过链上校验，请刷新资格和价格后重试。";
 }
 
 function purchaseTranslation(key, values = {}) {
@@ -3804,9 +3967,7 @@ async function purchaseNextLevel() {
     await refreshChainData();
   } catch (error) {
     const cancelled = error?.code === 4001 || error?.code === "ACTION_REJECTED";
-    const message = cancelled
-      ? NAV_TRANSLATIONS["purchase.status.cancelled"][currentLanguage]
-      : error?.shortMessage || error?.reason || error?.message || (currentLanguage === "en" ? "Activation failed. Refresh and try again." : "开通失败，请刷新后重试。");
+    const message = transactionErrorMessage(error, "upgrade");
     if (cancelled) setPurchaseStatus("purchase.status.cancelled");
     else setPurchaseStatusRaw(message);
     notify(message);
@@ -4053,6 +4214,11 @@ function bindUI() {
       return;
     }
 
+    if (button.dataset.action === "settle-global-dividend") {
+      triggerGlobalDividendSettlement();
+      return;
+    }
+
     if (button.dataset.action === "claim-pool-bnb-batch") {
       showWorldPoolBNBBatchDialog();
       return;
@@ -4194,6 +4360,72 @@ async function loadSecondaryPageData(view, vault, manager, token, block) {
   return base;
 }
 
+const MAX_GLOBAL_DIVIDEND_ENTRIES_PER_CALL = 500;
+
+async function readGlobalDividendSettlementState() {
+  const vault = new ethers.Contract(CONFIG.vault, VAULT_ABI, readProvider);
+  const [poolAddress, rewardsAddress, buybackAddress] = await Promise.all([
+    vault.prizePool(), vault.rewardDistributor(), vault.buybackExecutor()
+  ]);
+  const pool = new ethers.Contract(poolAddress, SETTLEMENT_POOL_ABI, readProvider);
+  const rewards = new ethers.Contract(rewardsAddress, SETTLEMENT_REWARDS_ABI, readProvider);
+  const buyback = new ethers.Contract(buybackAddress, BUYBACK_ABI, readProvider);
+  const [nextTokenEpoch, pendingSwapRetryJobs] = await Promise.all([
+    pool.nextTokenEpochToSettle(), buyback.pendingSwapRetryJobs()
+  ]);
+  const boundaryTimestamp = (nextTokenEpoch + 1n) * 12n * 60n * 60n - 8n * 60n * 60n;
+  const caughtUp = await rewards.globalDividendQueueCaughtUpThrough(boundaryTimestamp);
+  return { caughtUp, pendingSwapRetryJobs, nextTokenEpoch, boundaryTimestamp };
+}
+
+function renderGlobalDividendSettlementStatus(state) {
+  const button = $("#settle-global-dividend");
+  const status = $("#global-dividend-settlement-status");
+  const t = (key) => NAV_TRANSLATIONS[key][currentLanguage];
+  if (!account) {
+    if (button) { button.disabled = true; button.textContent = t("pools.dividend.button.connect"); }
+    if (status) status.textContent = t("pools.dividend.connect");
+    return;
+  }
+  if (globalDividendSettlementInProgress) {
+    if (button) { button.disabled = true; button.textContent = t("pools.dividend.button.processing"); }
+    if (status) status.textContent = t("pools.dividend.button.processing");
+    return;
+  }
+  if (!state) {
+    if (button) { button.disabled = true; button.textContent = t("pools.dividend.button.action"); }
+    if (status) status.textContent = t("pools.dividend.checking");
+    return;
+  }
+  const swapBlocked = state.pendingSwapRetryJobs > 0n;
+  const canAdvance = swapBlocked || !state.caughtUp;
+  if (button) {
+    button.disabled = !canAdvance;
+    button.textContent = t(canAdvance ? "pools.dividend.button.action" : "pools.dividend.button.caughtUp");
+  }
+  if (status) status.textContent = t(swapBlocked
+    ? "pools.dividend.swapBlocked"
+    : state.caughtUp ? "pools.dividend.ready" : "pools.dividend.pending");
+}
+
+async function refreshGlobalDividendSettlementStatus() {
+  if (!account) return renderGlobalDividendSettlementStatus(null);
+  renderGlobalDividendSettlementStatus(null);
+  const requestedAccount = account;
+  try {
+    const state = await readGlobalDividendSettlementState();
+    if (requestedAccount !== account) return;
+    renderGlobalDividendSettlementStatus(state);
+  } catch (error) {
+    console.warn("全球分红队列状态读取失败。", error);
+    if (requestedAccount === account) {
+      const button = $("#settle-global-dividend");
+      if (button) { button.disabled = true; button.textContent = NAV_TRANSLATIONS["pools.dividend.button.action"][currentLanguage]; }
+      text("#global-dividend-settlement-status", NAV_TRANSLATIONS["pools.dividend.readFailed"][currentLanguage]);
+    }
+  }
+}
+
 function renderSecondaryPage(view, data) {
   if (view === "levels") renderLevels(data);
   if (view === "matrix") {
@@ -4215,6 +4447,7 @@ function renderSecondaryPage(view, data) {
       settlementButton.disabled = !account || !state.readable || !state.canAdvance || settlementInProgress;
       settlementButton.textContent = settlementButtonLabel(state);
     }
+    refreshGlobalDividendSettlementStatus();
   }
   if (view === "invite") {
     renderInviteDynamicText(data);
@@ -4304,7 +4537,6 @@ async function refreshChainData(force = true) {
       globalTokens,
       teamBNB,
       reinvest,
-      round,
       tokenDecimals,
       tokenSymbol,
       pools
@@ -4314,7 +4546,6 @@ async function refreshChainData(force = true) {
       vault.globalDividendBalance(account),
       vault.teamRewardBalance(account),
       vault.reinvestStatus(account),
-      manager.rewardRound(account),
       token.decimals(),
       token.symbol(),
       Promise.all(POOLS.map(async (pool) => {
@@ -4326,20 +4557,13 @@ async function refreshChainData(force = true) {
       }))
     ]);
 
-    const [roundPaid, roundEquivalent] = round === 0n
-      ? [0n, 0n]
-      : await Promise.all([
-          manager.roundPaidBNB(account, round),
-          manager.roundRewardEquivalentBNB(account, round)
-        ]);
-    let roundCapReached = round === 0n ? false : null;
-    if (round !== 0n) {
-      try {
-        roundCapReached = await manager.isRoundCapReached(requestedAccount, round);
-      } catch (error) {
-        console.warn("本轮封顶状态读取失败。", error);
-      }
-    }
+    const [lifetimePaid, lifetimeRewardEquivalent, lifetimeRewardCapacity, remainingRewardCapacity, settlementCaughtUp] = await Promise.all([
+      manager.lifetimePaidBNB(requestedAccount),
+      manager.lifetimeRewardEquivalentBNB(requestedAccount),
+      manager.lifetimeRewardCapacity(requestedAccount),
+      manager.remainingRewardCapacity(requestedAccount),
+      vault.rewardSettlementCaughtUp().catch(() => null)
+    ]);
     const settlement = { readable: false };
     let treasury = { readable: false };
     try {
@@ -4347,7 +4571,7 @@ async function refreshChainData(force = true) {
       const previousTreasury = chainData?.treasury;
       treasury = {
         readable: true, pendingTax,
-        processableTaxBatch: pendingTax > 0n ? previousTreasury?.processableTaxBatch ?? null : null,
+        processableTaxBatches: pendingTax > 0n ? previousTreasury?.processableTaxBatches ?? [] : [],
         scanLimited: previousTreasury?.scanLimited ?? false,
         scanNextEpoch: previousTreasury?.scanNextEpoch ?? 0n,
         taxScanError: previousTreasury?.taxScanError ?? false,
@@ -4370,9 +4594,11 @@ async function refreshChainData(force = true) {
       globalTokens,
       teamBNB,
       reinvest,
-      roundPaid,
-      roundEquivalent,
-      roundCapReached,
+      lifetimePaid,
+      lifetimeRewardEquivalent,
+      lifetimeRewardCapacity,
+      remainingRewardCapacity,
+      settlementCaughtUp,
       tokenDecimals,
       tokenSymbol,
       pools
