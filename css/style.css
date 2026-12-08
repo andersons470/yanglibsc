@@ -5565,6 +5565,13 @@ dialog { color:#e7eef8; background:linear-gradient(145deg,#0b1d38,#061329 72%,#0
   #view-overview .claim-metric .metric-value { font-size:21px; }
 }
 
+/* Tone down the homepage cards: keep a quiet continuous edge, remove segmented gold glints. */
+#view-overview .account-grid > .metric-card {
+  border-color:#59677a;
+  box-shadow:inset 0 1px #c6efff12,0 5px 14px #00051070;
+}
+#view-overview .account-grid > .metric-card::before { display:none; }
+
 /* Matrix summary: prevent long values from overflowing the three-column mobile layout. */
 @media(max-width:620px) {
   #view-matrix .matrix-summary { grid-template-columns:repeat(3,minmax(0,1fr)); }
