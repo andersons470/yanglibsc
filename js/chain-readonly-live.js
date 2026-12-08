@@ -70,7 +70,9 @@ const BUYBACK_ABI = [
   "function immediateUserBuybackTriggerPending() view returns (bool)",
   "function fallbackUserBuybackTriggerPending() view returns (bool)",
   "function triggerFeeTankInitialized() view returns (bool)",
-  "function triggerFeeTankRefillMode() view returns (bool)"
+  "function triggerFeeTankRefillMode() view returns (bool)",
+  "function triggerFeeTankBalance() view returns (uint256)",
+  "function TRIGGER_FEE_TANK_TARGET() view returns (uint256)"
 ];
 
 const MANAGER_ABI = [
@@ -747,6 +749,10 @@ const NAV_TRANSLATIONS = {
   "lock.buyback.status.accumulating": { zh: "队列累计中", en: "Queue Accumulating" },
   "lock.buyback.status.preparing": { zh: "自动服务准备中", en: "Automatic Service Preparing" },
   "lock.buyback.serviceReady": { zh: "自动服务就绪", en: "Automatic Service Ready" },
+  "lock.buyback.reserveTitle": { zh: "自动回购手续费储备", en: "Automatic Buyback Fee Reserve" },
+  "lock.buyback.reservePending": { zh: "储备未初始化，需补足至目标", en: "Reserve not initialized; target must be funded" },
+  "lock.buyback.reserveRefilling": { zh: "储备补充中，自动排期暂停", en: "Reserve refilling; automatic scheduling paused" },
+  "lock.buyback.reserveReady": { zh: "手续费储备已就绪", en: "Fee reserve ready" },
   "lock.buyback.rule": { zh: "全网共用队列 · 达到门槛自动回购 · 小额队列满 24 小时排期。", en: "Shared global queue · Buyback triggers at the threshold · Small orders are scheduled after 24 hours." },
   "lock.buyback.fallbackWait": { zh: "备用通道 · {time}后开放", en: "Fallback · Opens in {time}" },
   "lock.buyback.fallbackReady": { zh: "备用通道 · 已开放", en: "Fallback · Available" },
@@ -2050,7 +2056,7 @@ async function renderLockBuybackProgress(manager, renderAccount) {
   try {
     const buybackAddress = await manager.buybackExecutor();
     const buyback = new ethers.Contract(buybackAddress, BUYBACK_ABI, readProvider);
-    const [pending, threshold, fallbackDelay, queueIndex, immediatePending, fallbackPending, feeTankReady, feeTankRefilling] = await Promise.all([
+    const [pending, threshold, fallbackDelay, queueIndex, immediatePending, fallbackPending, feeTankReady, feeTankRefilling, feeTankBalance, feeTankTarget] = await Promise.all([
       buyback.pendingUserBuybackBNB(),
       buyback.USER_BUYBACK_TRIGGER_THRESHOLD(),
       buyback.USER_BUYBACK_PUBLIC_FALLBACK_DELAY(),
@@ -2058,7 +2064,9 @@ async function renderLockBuybackProgress(manager, renderAccount) {
       buyback.immediateUserBuybackTriggerPending(),
       buyback.fallbackUserBuybackTriggerPending(),
       buyback.triggerFeeTankInitialized(),
-      buyback.triggerFeeTankRefillMode()
+      buyback.triggerFeeTankRefillMode(),
+      buyback.triggerFeeTankBalance(),
+      buyback.TRIGGER_FEE_TANK_TARGET()
     ]);
     if (renderAccount !== account) return;
 
@@ -2099,6 +2107,38 @@ async function renderLockBuybackProgress(manager, renderAccount) {
     rule.dataset.i18n = "lock.buyback.rule";
     rule.textContent = NAV_TRANSLATIONS[rule.dataset.i18n][currentLanguage];
     card.append(top, track, detail, rule);
+
+    const feeReserve = document.createElement("div");
+    feeReserve.className = "lock-buyback-reserve";
+    const feeTop = document.createElement("div");
+    feeTop.className = "lock-buyback-top";
+    const feeTitle = document.createElement("span");
+    feeTitle.dataset.i18n = "lock.buyback.reserveTitle";
+    feeTitle.textContent = NAV_TRANSLATIONS[feeTitle.dataset.i18n][currentLanguage];
+    const feeValue = document.createElement("strong");
+    feeValue.textContent = `${formatBNB(feeTankBalance)} / ${formatBNB(feeTankTarget)}`;
+    feeTop.append(feeTitle, feeValue);
+
+    const feeTrack = document.createElement("div");
+    feeTrack.className = "lock-buyback-track";
+    feeTrack.setAttribute("role", "progressbar");
+    feeTrack.setAttribute("aria-valuemin", "0");
+    feeTrack.setAttribute("aria-valuemax", "100");
+    const feePercent = feeTankTarget === 0n
+      ? 0
+      : Number((feeTankBalance >= feeTankTarget ? 10000n : feeTankBalance * 10000n / feeTankTarget)) / 100;
+    feeTrack.setAttribute("aria-valuenow", String(feePercent));
+    const feeFill = document.createElement("span");
+    feeFill.style.width = `${feePercent}%`;
+    feeTrack.append(feeFill);
+
+    const feeStatus = document.createElement("small");
+    feeStatus.dataset.i18n = !feeTankReady
+      ? "lock.buyback.reservePending"
+      : feeTankRefilling ? "lock.buyback.reserveRefilling" : "lock.buyback.reserveReady";
+    feeStatus.textContent = NAV_TRANSLATIONS[feeStatus.dataset.i18n][currentLanguage];
+    feeReserve.append(feeTop, feeTrack, feeStatus);
+    card.append(feeReserve);
 
     if (pending > 0n) {
       const firstOrder = await buyback.userBuybackQueue(queueIndex);
