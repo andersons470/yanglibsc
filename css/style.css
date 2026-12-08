@@ -1681,8 +1681,33 @@ main {
   display:grid;
   gap:4px
 }
+.lock-batch-token-details {
+  display:flex;
+  flex-wrap:wrap;
+  gap:4px 14px;
+  color:#b9c8d8;
+  font-size:11px;
+  line-height:1.45
+}
+.lock-batch-token-details span {
+  min-width:0;
+  overflow-wrap:anywhere
+}
 .lock-batch-row .record-amount {
-  min-width:150px
+  min-width:150px;
+  display:grid;
+  justify-items:end;
+  gap:3px
+}
+.lock-claimable-label {
+  color:#b9c8d8 !important;
+  font-size:10px !important;
+  font-weight:400
+}
+.lock-claimable-value {
+  color:#ffe49a;
+  font:inherit;
+  overflow-wrap:anywhere
 }
 .lock-pagination {
   justify-content:space-between;
@@ -3347,7 +3372,15 @@ details p {
   }
   .lock-batch-row .record-amount {
     min-width:105px;
+    max-width:42%;
     font-size:13px
+  }
+  .lock-batch-token-details {
+    gap:3px 9px;
+    font-size:10px
+  }
+  .lock-claimable-label {
+    font-size:9px !important
   }
   .lock-pagination {
     gap:5px;
