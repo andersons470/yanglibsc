@@ -1652,6 +1652,30 @@ main {
 .lock-buyback-progress .lock-buyback-fallback {
   color:#aaa6a0
 }
+.lock-buyback-reserve {
+  display:grid;
+  gap:7px;
+  margin-top:3px;
+  padding-top:10px;
+  border-top:1px solid #ffffff12
+}
+.lock-buyback-reserve .lock-buyback-top {
+  color:#aebdce;
+  font-size:11px
+}
+.lock-buyback-reserve .lock-buyback-top strong {
+  color:#dfcfaa;
+  font-size:12px;
+  font-weight:600
+}
+.lock-buyback-reserve .lock-buyback-track {
+  height:3px
+}
+.lock-buyback-reserve>small {
+  color:#a8b6c7;
+  font-size:10px;
+  line-height:1.5
+}
 .lock-batch-info {
   min-width:0;
   display:grid;
@@ -3305,6 +3329,14 @@ details p {
   }
   .lock-buyback-top strong {
     font-size:12px
+  }
+  .lock-buyback-reserve .lock-buyback-top {
+    align-items:center;
+    flex-wrap:wrap;
+    gap:4px 10px
+  }
+  .lock-buyback-reserve .lock-buyback-top strong {
+    font-size:11px
   }
   .lock-buyback-detail {
     flex-direction:column;
@@ -5626,4 +5658,3 @@ dialog { color:#e7eef8; background:linear-gradient(145deg,#0b1d38,#061329 72%,#0
 @media(max-width:620px) {
   #view-overview .hero h1 em { margin-left:0; }
 }
-
