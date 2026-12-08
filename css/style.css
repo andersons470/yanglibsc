@@ -5543,6 +5543,45 @@ dialog { color:#e7eef8; background:linear-gradient(145deg,#0b1d38,#061329 72%,#0
   }
 }
 
+/* Claimable balances are secondary metrics and must stay within narrow mobile cards. */
+#view-overview .account-grid > .claim-metric { min-width:0; }
+#view-overview .claim-metric .metric-value {
+  min-width:0;
+  max-width:100%;
+  font-size:24px;
+  line-height:1.25;
+  font-weight:650;
+  overflow-wrap:anywhere;
+  word-break:break-word;
+}
+#view-overview .claim-metric .metric-value span {
+  display:block;
+  min-width:0;
+  max-width:100%;
+  overflow-wrap:anywhere;
+  word-break:break-word;
+}
+@media(max-width:620px) {
+  #view-overview .claim-metric .metric-value { font-size:21px; }
+}
+
+/* Matrix summary: prevent long values from overflowing the three-column mobile layout. */
+@media(max-width:620px) {
+  #view-matrix .matrix-summary { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  #view-matrix .matrix-summary>div { min-width:0; padding:13px 7px; }
+  #view-matrix .matrix-summary>div+div { border-left:1px solid #4d647b; }
+  #view-matrix .matrix-summary span {
+    min-width:0; font-size:9px; line-height:1.35; white-space:normal; overflow-wrap:anywhere;
+  }
+  #view-matrix .matrix-summary strong {
+    min-width:0; max-width:100%; font-size:clamp(15px,4.6vw,20px); line-height:1.2;
+    overflow-wrap:anywhere; word-break:break-word;
+  }
+  #view-matrix .matrix-summary>div:nth-child(2) span,
+  #view-matrix .matrix-summary>div:nth-child(2) strong { white-space:normal; }
+  #view-matrix .matrix-summary strong small { font-size:11px; white-space:nowrap; }
+}
+
 /* Gift-pool settlement and claim rules dialog. */
 .pool-guide { max-height:58dvh; overflow-y:auto; padding-right:4px; }
 .pool-guide-intro { margin:0 0 14px; color:#d5e1ee; font-size:13px; }
