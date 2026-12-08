@@ -5489,6 +5489,38 @@ dialog { color:#e7eef8; background:linear-gradient(145deg,#0b1d38,#061329 72%,#0
   .vesting-guide-steps section p,.vesting-guide-boundary li { font-size:10px; }
 }
 
+/* Heading readability: strengthen heading text only with shadow and stroke; no container, background or border. */
+#view-overview .page-heading h1,
+#view-levels .page-heading h1,
+#view-matrix .page-heading h1,
+#view-rewards .page-heading h1,
+#view-pools .page-heading h1,
+#view-invite .page-heading h1,
+#view-overview .page-heading .section-kicker,
+#view-levels .page-heading .section-kicker,
+#view-matrix .page-heading .section-kicker,
+#view-rewards .page-heading .section-kicker,
+#view-pools .page-heading .section-kicker,
+#view-invite .page-heading .section-kicker,
+#view-levels .section-heading h2,
+#view-rewards .section-heading h2,
+#view-pools .section-heading h2,
+#view-invite .section-heading h2 {
+  text-shadow:0 1px 2px #02081a,0 2px 10px #020817cc,0 0 18px #0d2a4b99;
+}
+#view-overview .page-heading p,
+#view-levels .page-heading p,
+#view-matrix .page-heading p,
+#view-rewards .page-heading p,
+#view-pools .page-heading p,
+#view-invite .page-heading p,
+#view-levels .section-heading .micro,
+#view-rewards .section-heading .micro,
+#view-pools .section-heading .micro,
+#view-invite .section-heading .micro {
+  text-shadow:0 1px 2px #02081acc,0 1px 8px #020817bb;
+}
+
 /* Current level spotlight: static cyan-gold focus without changing level layout. */
 #view-overview .level-preview .level-mini.active {
   background:radial-gradient(ellipse at 50% 58%,#23bfff20 0%,#f2bd4c0e 42%,transparent 80%);
