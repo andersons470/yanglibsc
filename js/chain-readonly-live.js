@@ -4,9 +4,9 @@ import { displayMatrixPosition, readMatrixPositionOrdering } from "./matrix-posi
 const CONFIG = {
   chainId: 97n,
   readRpc: "https://rpc.ankr.com/bsc_testnet_chapel/79933c434b129746bce3bab41e14839cdf840acbf4c1db40b2a3db882cc243c7",
-  vault: "0x0f59CC43CD74eA4D4B83aF276D1B64f7290d7cd4",
-  manager: "0x88E4653EDb7f2f87eFe5Ea8091F0e358d75f6a17",
-  token: "0x9bff2f486f57ff0142285ef40ffa061f3d117777"
+  vault: "0x3015C3116112aF3126572EAcCe6b07b0f1793fd0",
+  manager: "0xa75eCc49Ae8aB543d913b55bFfaE1E0b7C45fD8f",
+  token: "0x671aaf5e16dba5cfdf2ea160378c0b0ea92d7777"
 };
 
 const VAULT_ABI = [
