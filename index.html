@@ -9,9 +9,10 @@
       羊礼 GOAT FORTUNES · DApp
     </title>
     <link rel="icon" href="logo.webp" type="image/webp">
-    <link rel="stylesheet" href="css/style.css?v=20261209-lock-batch-token-breakdown-v1">
+    <link rel="stylesheet" href="css/style.css?v=20261210-pool-token-funding-v1">
     <script type="module" src="js/chain-readonly-live.js?v=20261209-mainnet-v3"></script>
     <script type="module" src="js/lock-batch-token-details.js?v=20261209-mainnet-v2"></script>
+    <script type="module" src="js/pool-token-funding.js?v=20261210-pool-token-funding-v2"></script>
   </head>
   <body>
     <svg class="icon-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -775,9 +776,14 @@
             <p data-i18n="pools.source.description">
               订单金额的 15% + 实收交易税的 50% + 未达标矩阵奖分流，按规则买币后进入礼池。三个子池按 50% / 30% / 20% 分池；无人符合条件的子池继续累计。
             </p>
-            <button class="button button-ghost" data-view="levels" data-i18n="pools.source.levels">
-              查看开通等级
-            </button>
+            <div class="pool-source-actions">
+              <button class="button button-ghost" data-view="levels" data-i18n="pools.source.levels">
+                查看开通等级
+              </button>
+              <button class="button button-gold" id="pool-fund-open" type="button" data-funding-text="open">
+                增加三羊奖池（代币）
+              </button>
+            </div>
           </div>
         </section>
         <section class="view" id="view-invite" hidden>
@@ -971,6 +977,46 @@
           </button>
         </div>
         <div id="dialog-content">
+        </div>
+      </div>
+    </dialog>
+    <dialog id="pool-funding-dialog" aria-labelledby="pool-funding-title">
+      <div class="dialog-inner pool-funding">
+        <div class="dialog-heading">
+          <div>
+            <span class="section-kicker">THREE POOLS · TOKEN FUNDING</span>
+            <h2 id="pool-funding-title" data-funding-text="title">增加三羊奖池（代币）</h2>
+          </div>
+          <button class="icon-btn" id="pool-fund-close" type="button" aria-label="关闭窗口">
+            <svg><use href="#i-close"/></svg>
+          </button>
+        </div>
+        <p class="pool-funding-intro" data-funding-text="intro">注入项目代币，按 50% / 30% / 20% 分入三个子池。</p>
+        <label class="pool-funding-label" for="pool-fund-amount" data-funding-text="amount">注入数量</label>
+        <div class="pool-funding-input-wrap">
+          <input id="pool-fund-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="请输入代币数量" aria-describedby="pool-fund-error">
+          <span data-funding-text="token">项目代币</span>
+        </div>
+        <p class="pool-funding-error" id="pool-fund-error" role="status" aria-live="polite"></p>
+        <p class="pool-funding-label" data-funding-text="presets">快捷选择</p>
+        <div class="pool-funding-presets" role="group" aria-label="快捷选择数量">
+          <button type="button" data-fund-preset="10000" data-funding-text="preset1" aria-pressed="false">1万</button>
+          <button type="button" data-fund-preset="100000" data-funding-text="preset2" aria-pressed="false">10万</button>
+          <button type="button" data-fund-preset="1000000" data-funding-text="preset3" aria-pressed="false">100万</button>
+          <button type="button" data-fund-preset="5000000" data-funding-text="preset4" aria-pressed="false">500万</button>
+          <button type="button" data-fund-preset="10000000" data-funding-text="preset5" aria-pressed="false">1000万</button>
+        </div>
+        <div class="pool-funding-split">
+          <span><small data-funding-text="pool5">丰礼池</small><b>50%</b></span>
+          <span><small data-funding-text="pool6">盛礼池</small><b>30%</b></span>
+          <span><small data-funding-text="pool7">尊礼池</small><b>20%</b></span>
+        </div>
+        <div class="pool-funding-notice" data-funding-text="notice">代币从你的钱包转入礼池，不能撤回。提交时选择当前周期；跨周期确认可能进入上一周期或交易失败。授权及注入可能需要两次钱包确认，Gas 另计。</div>
+        <p class="pool-funding-status" id="pool-fund-status" role="status" aria-live="polite" data-funding-text="ready">请输入数量并检查后继续。</p>
+        <a id="pool-fund-transaction" class="pool-funding-link" target="_blank" rel="noopener noreferrer" hidden data-funding-text="transaction">查看链上交易</a>
+        <div class="dialog-actions pool-funding-actions">
+          <button class="button button-ghost" id="pool-fund-cancel" type="button" data-funding-text="cancel">取消</button>
+          <button class="button button-gold" id="pool-fund-confirm" type="button" data-funding-text="confirm">继续并打开钱包</button>
         </div>
       </div>
     </dialog>
