@@ -5691,3 +5691,54 @@ dialog { color:#e7eef8; background:linear-gradient(145deg,#0b1d38,#061329 72%,#0
 @media(max-width:620px) {
   #view-overview .hero h1 em { margin-left:0; }
 }
+
+.pool-source-actions { display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
+#pool-funding-dialog {
+  width:min(560px,calc(100% - 32px)); border-color:#486683;
+  background:linear-gradient(145deg,#0e2340,#071427 70%); color:#e5edf5;
+}
+.pool-funding .dialog-heading { margin-bottom:17px; }
+.pool-funding .dialog-heading h2 { color:#ffe39a; font-size:22px; }
+.pool-funding-intro { margin:0 0 18px; color:#c3d2e0; font-size:13px; line-height:1.7; }
+.pool-funding-label { display:block; margin:0 0 8px; color:#e7d6ad; font-size:12px; font-weight:700; }
+.pool-funding-input-wrap {
+  display:flex; align-items:center; gap:12px; padding:0 13px; border:1px solid #46627c;
+  border-radius:10px; background:#071627; transition:border-color .2s,box-shadow .2s;
+}
+.pool-funding-input-wrap:focus-within { border-color:#e1bd6c; box-shadow:0 0 0 3px #e1bd6c20; }
+.pool-funding-input-wrap input {
+  min-width:0; flex:1; padding:13px 0; border:0; outline:0; background:transparent;
+  color:#fff1cf; font-size:19px; font-variant-numeric:tabular-nums;
+}
+.pool-funding-input-wrap input::placeholder { color:#708094; font-size:14px; }
+.pool-funding-input-wrap span { white-space:nowrap; color:#b8c7d7; font-size:12px; }
+.pool-funding-error { min-height:18px; margin:4px 0 4px; color:#ff9d91; font-size:11px; }
+.pool-funding-presets { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:7px; }
+.pool-funding-presets button {
+  min-width:0; padding:9px 4px; border:1px solid #3a5876; border-radius:8px;
+  background:#11283f; color:#d7e3ef; font-size:12px; cursor:pointer;
+}
+.pool-funding-presets button:hover:not(:disabled),
+.pool-funding-presets button[aria-pressed="true"] { border-color:#d8b465; background:#3b372a; color:#ffe49a; }
+.pool-funding-presets button:disabled { opacity:.5; cursor:not-allowed; }
+.pool-funding-split {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-top:18px;
+}
+.pool-funding-split span { display:flex; justify-content:space-between; gap:6px; padding:10px; border:1px solid #294967; border-radius:8px; background:#10243b; }
+.pool-funding-split small { color:#b9cbdd; font-size:11px; }
+.pool-funding-split b { color:#ffe49a; font-size:12px; }
+.pool-funding-notice {
+  margin:15px 0 10px; padding:11px 13px; border:1px solid #745e39; border-radius:8px;
+  background:#27291f80; color:#e6d5b1; font-size:11px; line-height:1.7;
+}
+.pool-funding-status { margin:10px 0; color:#b9cee0; font-size:12px; line-height:1.6; overflow-wrap:anywhere; }
+.pool-funding-link { display:inline-block; margin-bottom:8px; color:#ffe49a; font-size:12px; }
+.pool-funding-actions { margin-top:14px; }
+@media(max-width:620px) {
+  .pool-source-actions { align-items:stretch; }
+  .pool-source-actions .button { width:100%; }
+  #pool-funding-dialog .dialog-inner { padding:20px; }
+  .pool-funding .dialog-heading h2 { font-size:19px; }
+  .pool-funding-presets { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .pool-funding-split span { flex-direction:column; gap:4px; }
+}
