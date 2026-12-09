@@ -1,7 +1,7 @@
 import { ethers } from "https://cdn.jsdelivr.net/npm/ethers@6.13.4/+esm";
 
-const RPC_URL = "https://rpc.ankr.com/bsc_testnet_chapel/79933c434b129746bce3bab41e14839cdf840acbf4c1db40b2a3db882cc243c7";
-const VAULT_ADDRESS = "0x3a5c63fa494768c8cfda24983f4e499d2b887777";
+const RPC_URL = "https://rpc.ankr.com/bsc/79933c434b129746bce3bab41e14839cdf840acbf4c1db40b2a3db882cc243c7";
+const VAULT_ADDRESS = "0x0331956b21BcAD6b0a0d4fF224acfF7EAF7D21f8";
 const VAULT_ABI = [
   "function buybackOrderStatus(uint256 orderId) view returns (address user,uint16 status,uint256 bnbAmount,uint256 tokenAmount,uint256 boughtAt,uint256 claimedAmount,uint256 claimableAmount)"
 ];
@@ -10,11 +10,11 @@ const TOKEN_ABI = [
   "function symbol() view returns (string)"
 ];
 
-const provider = new ethers.JsonRpcProvider(RPC_URL, 97);
+const provider = new ethers.JsonRpcProvider(RPC_URL, 56);
 const vault = new ethers.Contract(VAULT_ADDRESS, VAULT_ABI, provider);
 const statusCache = new WeakMap();
 let tokenDecimals = 18;
-let tokenSymbol = "测试币";
+let tokenSymbol = "羊礼";
 let refreshTimer;
 
 function formatToken(amount) {
@@ -141,7 +141,7 @@ function scheduleRefresh() {
 
 async function initialize() {
   try {
-    const tokenAddress = "0x5a4c7b90af897350eb8ddce5a6f75c0a23a97777";
+    const tokenAddress = "0xe8ef58e6a2259b5cc3a544b5cb4a64b5ee4d7777";
     const token = new ethers.Contract(tokenAddress, TOKEN_ABI, provider);
     [tokenDecimals, tokenSymbol] = await Promise.all([
       token.decimals(),
@@ -149,7 +149,7 @@ async function initialize() {
     ]);
   } catch {
     tokenDecimals = 18;
-    tokenSymbol = "测试币";
+    tokenSymbol = "Token";
   }
 
   const observer = new MutationObserver(scheduleRefresh);
