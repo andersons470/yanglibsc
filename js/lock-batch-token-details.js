@@ -1,7 +1,7 @@
 import { ethers } from "https://cdn.jsdelivr.net/npm/ethers@6.13.4/+esm";
 
 const RPC_URL = "https://rpc.ankr.com/bsc_testnet_chapel/79933c434b129746bce3bab41e14839cdf840acbf4c1db40b2a3db882cc243c7";
-const VAULT_ADDRESS = "0x88b117e97E400a39F224583d4554F652A4108c79";
+const VAULT_ADDRESS = "0x0f59CC43CD74eA4D4B83aF276D1B64f7290d7cd4";
 const VAULT_ABI = [
   "function buybackOrderStatus(uint256 orderId) view returns (address user,uint16 status,uint256 bnbAmount,uint256 tokenAmount,uint256 boughtAt,uint256 claimedAmount,uint256 claimableAmount)"
 ];
@@ -14,7 +14,7 @@ const provider = new ethers.JsonRpcProvider(RPC_URL, 97);
 const vault = new ethers.Contract(VAULT_ADDRESS, VAULT_ABI, provider);
 const statusCache = new WeakMap();
 let tokenDecimals = 18;
-let tokenSymbol = "测试币";
+let tokenSymbol = "新测试";
 let refreshTimer;
 
 function formatToken(amount) {
