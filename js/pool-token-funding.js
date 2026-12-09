@@ -74,6 +74,8 @@ const labels = {
   placeholder: ["请输入代币数量", "Enter token amount"]
 };
 
+const FUNDING_BUTTON_ADDRESS = "0x0626d0dd2c09ad7c18813debe40ac804276c0248";
+const openButton = document.getElementById("pool-fund-open");
 const dialog = document.getElementById("pool-funding-dialog");
 const input = document.getElementById("pool-fund-amount");
 const errorNode = document.getElementById("pool-fund-error");
@@ -85,6 +87,34 @@ const presets = [...document.querySelectorAll("[data-fund-preset]")];
 let busy = false;
 let uncertain = false;
 let statusKey = "ready";
+let walletChangeVersion = 0;
+
+function updateButtonVisibility(accounts) {
+  const account = Array.isArray(accounts) ? accounts[0] : null;
+  openButton.hidden = typeof account !== "string" || account.toLowerCase() !== FUNDING_BUTTON_ADDRESS;
+  if (openButton.hidden && dialog.open && !busy) dialog.close();
+}
+
+function initializeButtonVisibility() {
+  const wallet = window.ethereum;
+  if (!wallet) return;
+  wallet.on?.("accountsChanged", (accounts) => {
+    walletChangeVersion++;
+    updateButtonVisibility(accounts);
+  });
+  wallet.on?.("disconnect", () => {
+    walletChangeVersion++;
+    updateButtonVisibility([]);
+  });
+  const version = walletChangeVersion;
+  Promise.resolve().then(() => wallet.request({ method: "eth_accounts" }))
+    .then((accounts) => {
+      if (version === walletChangeVersion) updateButtonVisibility(accounts);
+    })
+    .catch(() => {
+      if (version === walletChangeVersion) updateButtonVisibility([]);
+    });
+}
 
 function text(key) {
   return labels[key]?.[document.documentElement.lang === "en" ? 1 : 0] || key;
@@ -128,6 +158,7 @@ function setBusy(value) {
   presets.forEach((button) => { button.disabled = value; });
   closeButtons.forEach((button) => { button.disabled = value; });
   validateInput(false);
+  if (!value && openButton.hidden && dialog.open) dialog.close();
 }
 
 function pendingKey(address) {
@@ -307,8 +338,8 @@ async function confirmFunding() {
   }
 }
 
-document.getElementById("pool-fund-open").addEventListener("click", () => {
-  if (dialog.open) return;
+openButton.addEventListener("click", () => {
+  if (openButton.hidden || dialog.open) return;
   input.value = "";
   errorNode.textContent = "";
   transactionLink.hidden = true;
@@ -331,3 +362,4 @@ presets.forEach((button) => button.addEventListener("click", () => {
 confirmButton.addEventListener("click", confirmFunding);
 new MutationObserver(renderLanguage).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
 renderLanguage();
+initializeButtonVisibility();
