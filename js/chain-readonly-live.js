@@ -4,9 +4,9 @@ import { displayMatrixPosition, readMatrixPositionOrdering } from "./matrix-posi
 const CONFIG = {
   chainId: 97n,
   readRpc: "https://rpc.ankr.com/bsc_testnet_chapel/79933c434b129746bce3bab41e14839cdf840acbf4c1db40b2a3db882cc243c7",
-  vault: "0x3015C3116112aF3126572EAcCe6b07b0f1793fd0",
-  manager: "0xa75eCc49Ae8aB543d913b55bFfaE1E0b7C45fD8f",
-  token: "0x671aaf5e16dba5cfdf2ea160378c0b0ea92d7777"
+  vault: "0x90D1505C1A7C950D1A2e3C3447bBcDcfFEf8563D",
+  manager: "0x672370B94A14DC806cb4A5ca1aE5dFdB99D7E5Fa",
+  token: "0xcebbd8be6c829944efffc67766344625cb6f7777"
 };
 
 const VAULT_ABI = [
@@ -3119,7 +3119,7 @@ function showGameplayGuideDialog() {
     <section class="gameplay-allocation">
       <div class="quota-section-heading"><h3>${t("dialog.gameplay.order.title")}</h3><small>${t("dialog.gameplay.order.total")}</small></div>
       <div class="gameplay-allocation-grid">
-        <span><b>40%</b>${t("dialog.gameplay.order.matrix")}</span><span><b>10%</b>${t("dialog.gameplay.order.dividend")}</span>
+        <span><b>30%</b>${t("dialog.gameplay.order.matrix")}</span><span><b>20%</b>${t("dialog.gameplay.order.dividend")}</span>
         <span><b>15%</b>${t("dialog.gameplay.order.pool")}</span><span><b>10%</b>${t("dialog.gameplay.order.direct")}</span>
         <span><b>10%</b>${t("dialog.gameplay.order.team")}</span><span><b>10%</b>${t("dialog.gameplay.order.vesting")}</span>
         <span><b>5%</b>${t("dialog.gameplay.order.burn")}</span>
@@ -3146,8 +3146,8 @@ function showAllocationDialog() {
   const content = $("#dialog-content");
   if (!content) return notify("无法打开资金去向说明。");
   const routes = [
-    ["dialog.allocation.matrix", 40, "dialog.allocation.matrixNote"],
-    ["dialog.allocation.dividend", 10, "dialog.allocation.dividendNote"],
+    ["dialog.allocation.matrix", 30, "dialog.allocation.matrixNote"],
+    ["dialog.allocation.dividend", 20, "dialog.allocation.dividendNote"],
     ["dialog.allocation.pool", 15, "dialog.allocation.poolNote"],
     ["dialog.allocation.direct", 10, "dialog.allocation.directNote"],
     ["dialog.allocation.team", 10, "dialog.allocation.teamNote"],
