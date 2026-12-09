@@ -506,10 +506,10 @@ const NAV_TRANSLATIONS = {
   "matrix.runtime.nodeAriaOccupied": { zh: "公排位置 #{position}，已占位，点击查看等级与地址", en: "Matrix position #{position} is occupied. Select to view level and address." },
   "matrix.runtime.nodeAriaLevel": { zh: "公排位置 #{position}，LV{level}，点击查看地址", en: "Matrix position #{position}, LV{level}. Select to view address." },
   "matrix.runtime.nodeAriaVacant": { zh: "公排位置 #{position}，空位", en: "Matrix position #{position}, vacant." },
-  "matrix.runtime.detailLoaded": { zh: "位置 #{position} 的链上信息已读取。", en: "On-chain details loaded for position #{position}." },
+  "matrix.runtime.detailLoaded": { zh: "链上信息已读取。", en: "On-chain details loaded." },
   "matrix.runtime.layerDone": { zh: "第 {depth} 层已读取 {count} 个位置。点击金色节点查看等级与地址。", en: "Loaded {count} positions in Layer {depth}. Select a gold node to view its level and address." },
   "matrix.runtime.layerPartial": { zh: "第 {depth} 层已读取 {count} 个位置，{failed} 个失败；可点击重试。", en: "Loaded {count} positions in Layer {depth}; {failed} failed. Select retry to try again." },
-  "matrix.dialog.title": { zh: "公排位置 · #{position}", en: "Matrix Position · #{position}" },
+  "matrix.dialog.title": { zh: "公排节点详情", en: "Matrix Node Details" },
   "matrix.dialog.data": { zh: "链上真实位置数据", en: "On-chain Position Data" },
   "matrix.dialog.position": { zh: "位置", en: "Position" },
   "matrix.dialog.chainPosition": { zh: "链上位置编号", en: "On-chain Position ID" },
@@ -1659,10 +1659,10 @@ function applyMatrixLanguage() {
   });
   const detail = $("#matrix-node-detail");
   if (detail) {
-    const positionMatch = detail.textContent.match(/位置 #(\d+) 的链上信息已读取|On-chain details loaded for position #(\d+)/);
+    const positionMatch = detail.textContent.match(/链上信息已读取|On-chain details loaded/);
     const layerPartialMatch = detail.textContent.match(/第 (\d+) 层已读取 (\d+) 个位置，(\d+) 个失败|Loaded (\d+) positions in Layer (\d+); (\d+) failed/);
     const layerDoneMatch = detail.textContent.match(/第 (\d+) 层已读取 (\d+) 个位置|Loaded (\d+) positions in Layer (\d+)/);
-    if (positionMatch) detail.textContent = t("matrix.runtime.detailLoaded").replace("{position}", positionMatch[1] || positionMatch[2]);
+    if (positionMatch) detail.textContent = t("matrix.runtime.detailLoaded");
     else if (layerPartialMatch) detail.textContent = t("matrix.runtime.layerPartial")
       .replace("{depth}", layerPartialMatch[1] || layerPartialMatch[5])
       .replace("{count}", layerPartialMatch[2] || layerPartialMatch[4])
@@ -1790,8 +1790,7 @@ function showMatrixPositionDialog(position, record = null, message = "") {
   const dialog = $("#app-dialog");
   if (dialog) dialog.dataset.matrixPosition = String(position);
   const t = (key) => NAV_TRANSLATIONS[key][currentLanguage];
-  const displayPosition = displayMatrixPosition(position, matrixPositionOrdering);
-  text("#dialog-title", t("matrix.dialog.title").replace("{position}", displayPosition));
+  text("#dialog-title", t("matrix.dialog.title"));
   const content = $("#dialog-content");
   if (!content) return notify(message || "无法打开公排位置详情。");
   const displayMessage = message.includes("读取该位置等级")
@@ -1802,15 +1801,11 @@ function showMatrixPositionDialog(position, record = null, message = "") {
         ? t("matrix.dialog.readFailed")
         : message;
   const occupied = record && record.address.toLowerCase() !== ethers.ZeroAddress.toLowerCase();
-  const chainPosition = matrixPositionOrdering === 1
-    ? `<div class="matrix-position-row"><span>${t("matrix.dialog.chainPosition")}</span><strong>#${position}</strong></div>`
-    : "";
-  const positionRow = `<div class="matrix-position-row"><span>${t("matrix.dialog.position")}</span><strong>#${displayPosition}</strong></div>${chainPosition}`;
   const rows = record
     ? occupied
-      ? `${positionRow}<div class="matrix-position-row"><span>${t("matrix.dialog.level")}</span><strong>${record.level === null ? t("matrix.dialog.levelLoading") : `LV${record.level}`}</strong></div><div class="matrix-position-row matrix-position-address"><span>${t("matrix.dialog.address")}</span><code>${record.address}</code></div>`
-      : `${positionRow}<div class="matrix-position-row"><span>${t("matrix.dialog.status")}</span><strong>${t("matrix.dialog.vacant")}</strong></div>`
-    : `${positionRow}<p class="dialog-text matrix-position-loading">${displayMessage || t("matrix.dialog.loadingAddress")}</p>`;
+      ? `<div class="matrix-position-row"><span>${t("matrix.dialog.level")}</span><strong>${record.level === null ? t("matrix.dialog.levelLoading") : `LV${record.level}`}</strong></div><div class="matrix-position-row matrix-position-address"><span>${t("matrix.dialog.address")}</span><code>${record.address}</code></div>`
+      : `<div class="matrix-position-row"><span>${t("matrix.dialog.status")}</span><strong>${t("matrix.dialog.vacant")}</strong></div>`
+    : `<p class="dialog-text matrix-position-loading">${displayMessage || t("matrix.dialog.loadingAddress")}</p>`;
   content.innerHTML = `<div class="matrix-position-dialog"><p class="dialog-text">${t("matrix.dialog.data")}</p>${rows}</div>`;
   if (dialog && !dialog.open) dialog.showModal();
 }
@@ -1819,7 +1814,7 @@ function renderMatrixNodeDetail(position, record) {
   if (!record) return;
   updateMatrixNodeVisual(position, record);
   const detail = $("#matrix-node-detail");
-  if (detail) detail.textContent = NAV_TRANSLATIONS["matrix.runtime.detailLoaded"][currentLanguage].replace("{position}", displayMatrixPosition(position, matrixPositionOrdering));
+  if (detail) detail.textContent = NAV_TRANSLATIONS["matrix.runtime.detailLoaded"][currentLanguage];
 }
 
 async function loadMatrixPosition(positionText) {
