@@ -1,121 +1,1073 @@
 <!doctype html>
 <html lang="zh-CN">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#090d12">
-  <title>世界礼物 | 礼遇总览</title>
-  <link rel="stylesheet" href="./style.css">
-  <script type="module" src="./app.js"></script>
-</head>
-<body>
-  <header class="topbar">
-    <a class="brand" href="#" aria-label="世界礼物首页">
-      <span class="brand-mark">礼</span>
-      <span><b>世界礼物</b><small>WORLD GIFT</small></span>
-    </a>
-    <div class="top-actions">
-      <span class="network-pill"><i></i>BSC 测试网</span>
-      <button id="connectBtn" class="button button-outline">连接钱包</button>
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#07142b">
+    <meta name="description" content="羊礼 GOAT FORTUNES · 探索七阶开礼、公排礼赏、羊群分红与三羊礼池。">
+    <title>
+      羊礼 GOAT FORTUNES · DApp
+    </title>
+    <link rel="icon" href="logo.webp" type="image/webp">
+    <link rel="stylesheet" href="css/style.css?v=20261209-lock-batch-token-breakdown-v1">
+    <script type="module" src="js/chain-readonly-live.js?v=20261209-allocation-30-20-v2"></script>
+    <script type="module" src="js/lock-batch-token-details.js?v=20261209-lock-batch-token-breakdown-v2"></script>
+  </head>
+  <body>
+    <svg class="icon-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <defs>
+        <symbol id="i-home" viewBox="0 0 24 24">
+          <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/>
+        </symbol>
+        <symbol id="i-level" viewBox="0 0 24 24">
+          <path d="m12 3 9 5-9 5-9-5 9-5Z"/>
+          <path d="m3 12 9 5 9-5M3 16l9 5 9-5"/>
+        </symbol>
+        <symbol id="i-tree" viewBox="0 0 24 24">
+          <rect x="9" y="2" width="6" height="6" rx="1.5"/>
+          <rect x="2" y="16" width="6" height="6" rx="1.5"/>
+          <rect x="16" y="16" width="6" height="6" rx="1.5"/>
+          <path d="M12 8v4M5 16v-4h14v4"/>
+        </symbol>
+        <symbol id="i-gift" viewBox="0 0 24 24">
+          <rect x="3" y="8" width="18" height="4" rx="1"/>
+          <path d="M5 12v9h14v-9M12 8v13"/>
+          <path d="M12 8C6 8 5 6 6 4s5-1 6 4Zm0 0c6 0 7-2 6-4s-5-1-6 4Z"/>
+        </symbol>
+        <symbol id="i-pool" viewBox="0 0 24 24">
+          <ellipse cx="12" cy="6" rx="9" ry="4"/>
+          <path d="M3 6v6c0 2.2 4 4 9 4s9-1.8 9-4V6M3 12v6c0 2.2 4 4 9 4s9-1.8 9-4v-6"/>
+        </symbol>
+        <symbol id="i-people" viewBox="0 0 24 24">
+          <circle cx="9" cy="7" r="3"/>
+          <path d="M3 21v-3a6 6 0 0 1 12 0v3M16 4a3 3 0 0 1 0 6M18 14c3 0 4 3 4 6"/>
+        </symbol>
+        <symbol id="i-wallet" viewBox="0 0 24 24">
+          <path d="M20 8V4H6a3 3 0 0 0 0 6h15v11H6a3 3 0 0 1-3-3V7"/>
+          <path d="M21 13h-6v5h6M18 15.5h.1"/>
+        </symbol>
+        <symbol id="i-clock" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="9"/>
+          <path d="M12 6v6l4 2"/>
+        </symbol>
+        <symbol id="i-info" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="9"/>
+          <path d="M12 11v6M12 7h.01"/>
+        </symbol>
+        <symbol id="i-copy" viewBox="0 0 24 24">
+          <rect x="8" y="8" width="13" height="13" rx="2"/>
+          <path d="M16 8V3H3v13h5"/>
+        </symbol>
+        <symbol id="i-check" viewBox="0 0 24 24">
+          <path d="m5 12 4 4L19 6"/>
+        </symbol>
+        <symbol id="i-lock" viewBox="0 0 24 24">
+          <rect x="5" y="10" width="14" height="11" rx="2"/>
+          <path d="M8 10V6a4 4 0 0 1 8 0v4M12 14v3"/>
+        </symbol>
+        <symbol id="i-close" viewBox="0 0 24 24">
+          <path d="m6 6 12 12M6 18 18 6"/>
+        </symbol>
+        <symbol id="i-spark" viewBox="0 0 24 24">
+          <path d="m12 2 3 7 7 3-7 3-3 7-3-7-7-3 7-3Z"/>
+        </symbol>
+        <symbol id="i-reset" viewBox="0 0 24 24">
+          <path d="M3 10a9 9 0 1 1 1 8M3 4v6h6"/>
+        </symbol>
+        <symbol id="i-chevron" viewBox="0 0 24 24">
+          <path d="m9 5 7 7-7 7"/>
+        </symbol>
+      </defs>
+    </svg>
+    <aside class="sidebar">
+      <a class="brand" href="#overview" aria-label="羊礼首页">
+        <img class="brand-mark" src="logo.webp" alt="">
+        <span>
+          <strong>
+            羊礼
+          </strong>
+          <small>
+            GOAT FORTUNES
+          </small>
+        </span>
+      </a>
+      <span class="nav-caption">
+        YOUR GIFT UNIVERSE
+      </span>
+      <nav class="side-nav" aria-label="主导航">
+        <button data-view="overview" class="active">
+          <svg>
+            <use href="#i-home"/>
+          </svg>
+          <span data-i18n="nav.overview">礼遇总览</span>
+        </button>
+        <button data-view="levels">
+          <svg>
+            <use href="#i-level"/>
+          </svg>
+          <span data-i18n="nav.levels">七阶开礼</span>
+        </button>
+        <button data-view="matrix">
+          <svg>
+            <use href="#i-tree"/>
+          </svg>
+          <span data-i18n="nav.matrix">全球公排</span>
+        </button>
+        <button data-view="rewards">
+          <svg>
+            <use href="#i-gift"/>
+          </svg>
+          <span data-i18n="nav.rewards">奖励中心</span>
+        </button>
+        <button data-view="pools">
+          <svg>
+            <use href="#i-pool"/>
+          </svg>
+          <span data-i18n="nav.pools">三羊礼池</span>
+        </button>
+        <button data-view="invite">
+          <svg>
+            <use href="#i-people"/>
+          </svg>
+          <span data-i18n="nav.invite">我的邀请</span>
+        </button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="mini-art">
+          <img src="assets/images/vault.webp" alt="金羊礼库" loading="lazy">
+        </div>
+        <strong data-i18n="sidebar.tagline">
+          每一份礼遇，都有来处。
+        </strong>
+        <button class="text-btn" data-action="rules" data-i18n="sidebar.rules">
+          了解羊礼机制
+        </button>
+        <div class="sidebar-foot">
+          <span>
+            GOAT FORTUNES
+          </span>
+        </div>
+      </div>
+    </aside>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="mobile-brand">
+          <img class="brand-mark" src="logo.webp" alt="">
+          <strong>
+            羊礼
+          </strong>
+        </div>
+        <div class="breadcrumb">
+          羊礼 DApp
+          <span>
+            /
+          </span>
+          <strong id="current-page">
+            礼遇总览
+          </strong>
+        </div>
+        <div class="top-actions">
+          <button id="language-switch" class="language-switch" type="button" aria-label="切换到 English" title="Switch language">中 / EN</button>
+          <span class="network-pill">
+            <span class="network-diamond">
+            </span>
+            BSC
+            <span class="network-mode" id="network-mode">
+              BSC 测试网
+            </span>
+          </span>
+          <button class="icon-btn help-btn" data-action="rules" aria-label="玩法说明">
+            <svg>
+              <use href="#i-info"/>
+            </svg>
+          </button>
+          <button class="button button-gold wallet-button" data-action="wallet">
+            <svg>
+              <use href="#i-wallet"/>
+            </svg>
+            <span id="wallet-label">
+              连接钱包
+            </span>
+          </button>
+        </div>
+      </header>
+      <div class="preview-bar">
+        <span id="chain-status">
+          <svg><use href="#i-info"/></svg>
+          读取链上数据，交易由钱包确认
+        </span>
+        <button id="refresh-chain" class="text-btn" type="button" disabled>刷新链上数据 ↻</button>
+      </div>
+      <main id="main-content">
+        <div class="page-loading" id="page-loading" role="status" aria-live="polite" hidden>
+          <span class="page-loading-spinner" aria-hidden="true"></span>
+          <span id="page-loading-label">正在加载页面数据…</span>
+        </div>
+        <section class="view" id="view-overview" aria-label="礼遇总览">
+          <div class="hero">
+            <div class="hero-copy">
+              <span class="eyebrow">
+                <span>
+                </span>
+                GOAT FORTUNES
+              </span>
+              <h1><span data-i18n="home.hero.titleStart">一份开礼，</span> <em data-i18n="home.hero.titleEnd">多重礼遇。</em></h1>
+              <p>
+                <span data-i18n="home.hero.line1">公排礼赏 · 羊群分红 · 三羊礼池</span>
+                <br>
+                <span data-i18n="home.hero.line2">你的羊礼旅程，从 0.01 BNB 开始。</span>
+              </p>
+              <div class="hero-actions">
+                <button class="button button-gold button-lg" data-action="activate" data-i18n="home.action.activate">
+                  开启我的礼遇
+                </button>
+                <button class="button button-ghost button-lg" data-action="explore-rules" data-i18n="home.action.explore">
+                  探索玩法
+                </button>
+              </div>
+            </div>
+            <div class="hero-art">
+              <div class="hero-orbit">
+              </div>
+              <div class="hero-art-image">
+                <img src="ui素材/主体羊.webp" alt="金羊与金库" fetchpriority="high">
+                <img class="vault-butterfly" src="ui素材/蝴蝶动画.gif" alt="">
+              </div>
+              <span class="art-label">
+                THE GIFT IS YOURS TO EXPLORE
+              </span>
+            </div>
+            <div class="hero-corner" data-i18n="home.hero.corner">
+              七阶进阶 · 七路联动
+            </div>
+          </div>
+          <div class="panel level-preview">
+            <div class="panel-heading">
+              <div>
+                <span class="section-kicker">LEVEL UP</span>
+                <h2 data-i18n="home.levelPreview.title">七阶开礼</h2>
+              </div>
+              <button class="text-btn" data-view="levels" data-i18n="home.levelPreview.allLevels">全部等级</button>
+            </div>
+            <div class="level-strip" id="home-level-strip"></div>
+            <div class="next-level">
+              <div>
+                <span class="muted" id="next-level-label">首次开通 · LV1</span>
+                <strong><span id="next-level-cost">0.01</span><small> BNB</small></strong>
+                <span class="micro" data-i18n="home.levelPreview.gasNote">本档费用，另需 Gas</span>
+              </div>
+              <button class="button button-gold" data-action="activate" id="next-level-button">开通 LV1</button>
+            </div>
+            <div class="reinvest-progress" id="reinvest-progress" hidden aria-live="polite"></div>
+            <div class="reinvest-level-row">
+              <div>
+                <span class="muted" id="reinvest-next-label">连接钱包后读取复投状态</span>
+                <strong><span id="reinvest-next-cost">—</span></strong>
+                <span class="micro" data-i18n="home.reinvest.note">真实等级达到 LV7 后开放；需另行支付，不抵扣奖励</span>
+                <button class="text-btn reinvest-rules-button" type="button" data-action="reinvest-rules" data-i18n="home.reinvest.rules">查看复投规则</button>
+              </div>
+              <button class="button button-ghost" data-action="reinvest" id="reinvest-button" type="button" disabled>连接钱包后查看资格</button>
+            </div>
+            <p class="micro" id="upgrade-settlement-status" role="status" aria-live="polite" hidden></p>
+          </div>
+          <div class="account-heading">
+            <div>
+              <span class="section-kicker">
+                MY FORTUNES
+              </span>
+              <h2 data-i18n="home.account.title">
+                我的礼遇
+              </h2>
+            </div>
+            <span class="subtle-status" id="account-status">
+              连接钱包后查看
+            </span>
+          </div>
+          <div class="account-grid">
+            <div class="metric-card level-metric">
+              <div class="metric-label">
+                <span data-i18n="home.metric.level">当前等级</span>
+                <svg>
+                  <use href="#i-level"/>
+                </svg>
+              </div>
+              <div class="metric-value" id="level-metric">
+                未开通
+              </div>
+              <div class="metric-bottom">
+                <span id="level-desc">
+                  从 LV1 开始，逐级解锁
+                </span>
+                <button class="text-btn" data-view="levels" data-i18n="home.action.viewLevels">
+                  查看等级
+                </button>
+              </div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-label">
+                <span data-i18n="home.metric.remainingCap">共享剩余额度</span>
+              </div>
+              <div class="metric-value"><span id="remaining-cap-metric">—</span></div>
+              <div class="cap-summary" aria-label="生命周期共享额度进度">
+                <div><span data-i18n="home.metric.accounted">已计入共享额度</span><strong id="cap-accounted">—</strong></div>
+                <div><span data-i18n="home.metric.referenceCap">终身投入 × 3</span><strong id="cap-reference">—</strong></div>
+              </div>
+              <div class="metric-bottom">
+                <span id="remaining-cap-status">非可领取余额</span>
+                <button class="text-btn" data-action="gate" data-i18n="home.action.capDetails">额度说明</button>
+              </div>
+            </div>
+            <div class="metric-card claim-metric">
+              <div class="metric-label">
+                <span data-i18n="home.metric.claimableBnb">当前可领取 BNB</span>
+                <svg>
+                  <use href="#i-gift"/>
+                </svg>
+              </div>
+              <div class="metric-value">
+                <span id="claim-metric">
+                  —
+                </span>
+              </div>
+              <div class="metric-bottom">
+                <span data-i18n="home.metric.bnbSources">
+                  直推、矩阵、团队及最近一期礼池
+                </span>
+                <button class="text-btn" data-view="rewards" data-i18n="home.action.viewRewards">
+                  前往领取
+                </button>
+              </div>
+            </div>
+            <div class="metric-card claim-metric">
+              <div class="metric-label">
+                <span data-i18n="home.metric.claimableToken">当前可领取项目代币</span>
+                <svg>
+                  <use href="#i-gift"/>
+                </svg>
+              </div>
+              <div class="metric-value">
+                <span id="token-claim-label">
+                  —
+                </span>
+              </div>
+              <div class="metric-bottom">
+                <span data-i18n="home.metric.tokenSources">
+                  全球分红及最近一期礼池
+                </span>
+                <button class="text-btn" data-view="rewards" data-i18n="home.action.viewRewards">
+                  前往领取
+                </button>
+              </div>
+            </div>
+          </div>
+          <div class="content-columns">
+            <div class="panel pool-preview">
+              <div class="panel-heading">
+                <div>
+                  <span class="section-kicker">
+                    THREE GIFT POOLS
+                  </span>
+                  <h2 data-i18n="home.poolPreview.title">
+                    三池同台，昼夜双场
+                  </h2>
+                </div>
+                <svg class="heading-icon">
+                  <use href="#i-pool"/>
+                </svg>
+              </div>
+              <div class="pool-preview-content">
+                <img src="ui素材/金色礼盒金币绽放动画.gif" alt="金色礼盒金币绽放动画" loading="lazy">
+                <div>
+                  <span class="micro" data-i18n="home.poolPreview.nextSettlement">
+                    距北京时间下一结算时刻
+                  </span>
+                  <strong class="countdown" id="pool-countdown">
+                    00:00:00
+                  </strong>
+                  <span class="micro" data-i18n="home.poolPreview.settlementNote">
+                    北京时间 00:00 / 12:00 · 到点不代表链上结算已完成
+                  </span>
+                </div>
+              </div>
+              <div class="pool-preview-bottom">
+                <span data-i18n="home.poolPreview.lv7Note">
+                  LV7 可同时参与三个子池
+                </span>
+                <button class="text-btn" data-view="pools" data-i18n="home.poolPreview.explore">
+                  探索礼池
+                </button>
+              </div>
+            </div>
+          </div>
+          <div class="allocation-panel">
+            <div class="allocation-title">
+              <span class="section-kicker">
+                ONE ORDER · SEVEN ROUTES
+              </span>
+              <h2 data-i18n="allocation.heading">
+                一笔订单，七路联动
+              </h2>
+              <button class="text-btn" data-action="allocation" data-i18n="allocation.action">
+                查看资金去向
+              </button>
+            </div>
+            <div class="allocation-data">
+              <div class="allocation-bar" aria-label="订单分账比例 30、20、15、10、10、10、5">
+                <i style="flex:30;background:#e2bd6e">
+                </i>
+                <i style="flex:20;background:#ece8dc">
+                </i>
+                <i style="flex:15;background:#ae8740">
+                </i>
+                <i style="flex:10;background:#bfc4cd">
+                </i>
+                <i style="flex:10;background:#7f858d">
+                </i>
+                <i style="flex:10;background:#81652f">
+                </i>
+                <i style="flex:5;background:#4e525a">
+                </i>
+              </div>
+              <div class="allocation-legend">
+                <span>
+                  <b>
+                    30%
+                  </b>
+                  <span data-i18n="allocation.route.matrix">公排礼赏</span>
+                </span>
+                <span>
+                  <b>
+                    20%
+                  </b>
+                  <span data-i18n="allocation.route.dividend">羊群分红</span>
+                </span>
+                <span>
+                  <b>
+                    15%
+                  </b>
+                  <span data-i18n="allocation.route.pool">三羊礼池</span>
+                </span>
+                <span>
+                  <b>
+                    20%
+                  </b>
+                  <span data-i18n="allocation.route.referralTeam">直推与团队</span>
+                </span>
+                <span>
+                  <b>
+                    15%
+                  </b>
+                  <span data-i18n="allocation.route.vestingBurn">锁仓与销毁</span>
+                </span>
+              </div>
+              <p class="micro" data-i18n="allocation.note">
+                以上为订单分配比例，各路线按不同接收对象与资格分配。
+              </p>
+            </div>
+          </div>
+          <section class="tax-allocation-panel" aria-labelledby="tax-allocation-title">
+            <div class="tax-allocation-heading">
+              <span class="section-kicker">TAX ALLOCATION</span>
+              <h2 id="tax-allocation-title" data-i18n="tax.heading">交易税分配</h2>
+            </div>
+            <div class="tax-route-grid" aria-label="交易税分配比例">
+              <article class="tax-route-card tax-route-world"><strong>50%</strong><span data-i18n="allocation.route.pool">三羊礼池</span></article>
+              <article class="tax-route-card tax-route-founder"><strong>20%</strong><span data-i18n="tax.route.founder">联创奖励</span></article>
+              <article class="tax-route-card tax-route-buyback"><strong>20%</strong><span data-i18n="tax.route.buyback">税收回购</span></article>
+              <article class="tax-route-card tax-route-marketing"><strong>10%</strong><span data-i18n="tax.route.marketing">营销</span></article>
+            </div>
+            <div class="tax-process-row">
+              <small class="tax-pending-note" id="tax-pending-balance" data-i18n="tax.pending.connect">未处理税收：连接钱包后读取</small>
+              <div class="tax-process-actions">
+                <button class="button button-ghost tax-refresh-button" id="tax-refresh-button" type="button" data-action="refresh-tax" data-i18n="tax.refresh.action" disabled>刷新税收</button>
+                <button class="button button-ghost tax-process-button" type="button" data-action="process-tax" data-i18n="tax.button.connect" disabled>连接钱包后读取</button>
+              </div>
+            </div>
+          </section>
+        </section>
+        <section class="view" id="view-levels" hidden>
+          <div class="page-heading">
+            <div>
+              <span class="section-kicker">
+                SEVEN LEVELS. YOUR NEXT MOVE.
+              </span>
+              <h1 data-i18n="page.levels.title">
+                七阶开礼
+              </h1>
+              <p data-i18n="page.levels.description">
+                从 LV1 开始逐级开通。升级不改变真实公排位置。
+              </p>
+            </div>
+            <button class="button button-ghost" data-action="rules" data-i18n="levels.action.rules">
+              开通说明
+            </button>
+          </div>
+          <div class="panel">
+            <div class="tier-tabs" id="tier-tabs" role="tablist" aria-label="等级选择">
+            </div>
+            <div class="tier-detail" id="tier-detail">
+            </div>
+          </div>
+          <div class="section-heading">
+            <h2 data-i18n="levels.table.title">
+              全部等级，一眼看清
+            </h2>
+            <span class="micro" data-i18n="levels.table.note">
+              费用均以 BNB 计，不含 Gas
+            </span>
+          </div>
+          <p class="levels-table-intro micro" data-i18n="levels.table.intro">累计投入为从 LV1 开通至该级；矩阵订单对应上溯层数，接收人须满足等级条件。礼池从 LV5 起开放。</p>
+          <div class="panel table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th data-i18n="levels.table.level">等级</th>
+                  <th data-i18n="levels.table.tierFee">本档费用</th>
+                  <th data-i18n="levels.table.cumulative">累计投入</th>
+                  <th data-i18n="levels.table.matrixDepth">矩阵上溯</th>
+                  <th data-i18n="levels.table.pools">可参与礼池</th>
+                </tr>
+              </thead>
+              <tbody id="levels-table">
+              </tbody>
+            </table>
+          </div>
+        </section>
+        <section class="view" id="view-matrix" hidden>
+          <div class="page-heading">
+            <div>
+              <span class="section-kicker">
+                YOUR POSITION. YOUR PATH.
+              </span>
+              <h1 data-i18n="page.matrix.title">
+                全球公排
+              </h1>
+              <p data-i18n="page.matrix.description">
+                公排看位置，邀请看关系。两条路径，分别按资格计奖。
+              </p>
+            </div>
+            <span class="outline-tag" data-i18n="matrix.tag.myPosition">
+              我的链上位置
+            </span>
+          </div>
+          <div class="matrix-summary">
+            <div>
+              <span data-i18n="matrix.summary.myPosition">
+                我的真实位置
+              </span>
+              <strong id="my-position">
+                —
+              </strong>
+            </div>
+            <div>
+              <span data-i18n="matrix.summary.depth">
+                矩阵上溯层数
+              </span>
+              <strong id="my-coverage">
+                —
+              </strong>
+            </div>
+            <div>
+              <span data-i18n="matrix.summary.allocation">
+                订单公排分配
+              </span>
+              <strong>
+                40
+                <small>
+                  %
+                </small>
+              </strong>
+            </div>
+          </div>
+          <div class="panel matrix-panel">
+            <div class="panel-heading">
+              <h2 data-i18n="matrix.map.title">
+                我的链上排位
+              </h2>
+              <span class="micro" data-i18n="matrix.map.description">
+                从我的位置展开下方七层，点击节点查询链上信息
+              </span>
+            </div>
+            <div class="matrix-local-tree" id="matrix-local-tree" aria-live="polite">
+              连接钱包后读取你的链上排位关系。
+            </div>
+            <p class="micro tree-note" data-i18n="matrix.map.cacheNote">
+              公排查询结果缓存 5 分钟，可手动更新；地址与等级点击后读取
+            </p>
+          </div>
+          <div class="rules-grid">
+            <article class="panel rule-note">
+              <svg>
+                <use href="#i-tree"/>
+              </svg>
+              <h3 data-i18n="matrix.rule.registration.title">
+                注册顺序入位
+              </h3>
+              <p data-i18n="matrix.rule.registration.description">
+                真实开通取得公排位置，后续升级不重新排位。虚拟点位匹配时跳过。
+              </p>
+            </article>
+            <article class="panel rule-note">
+              <svg>
+                <use href="#i-level"/>
+              </svg>
+              <h3 data-i18n="matrix.rule.depth.title">
+                订单等级决定接收层
+              </h3>
+              <p data-i18n="matrix.rule.depth.description">
+                LVn 订单向上寻找第 n 层，接收人须满足对应等级与奖励额度条件。
+              </p>
+            </article>
+            <article class="panel rule-note">
+              <svg>
+                <use href="#i-info"/>
+              </svg>
+              <h3 data-i18n="matrix.rule.routing.title">
+                未达标按规则分流
+              </h3>
+              <p data-i18n="matrix.rule.routing.description">
+                未达到资格的矩阵奖励按规则分流，不保留等待期。
+              </p>
+            </article>
+          </div>
+        </section>
+        <section class="view" id="view-rewards" hidden>
+          <div class="page-heading">
+            <div>
+              <span class="section-kicker">
+                YOUR REWARDS, IN ONE PLACE.
+              </span>
+              <h1 data-i18n="page.rewards.title">
+                奖励中心
+              </h1>
+              <p data-i18n="page.rewards.description">
+                BNB、代币与锁仓分开看，每一份礼遇都有记录。
+              </p>
+            </div>
+            <div class="page-actions">
+              <button class="button button-ghost" data-view="invite" data-i18n="rewards.action.invite">
+                我的邀请
+              </button>
+            </div>
+          </div>
+          <div class="reward-summary">
+            <div class="panel reward-feature">
+              <span class="eyebrow" data-i18n="rewards.summary.claimableBnb">
+                可领取 BNB
+              </span>
+              <strong id="rewards-bnb">
+                —
+              </strong>
+              <span class="micro" data-i18n="rewards.summary.bnbNote">
+                直推、矩阵、团队及最近结束礼池周期；联创奖励按北京时间日期单独查询，不计入此合计
+              </span>
+            </div>
+            <div class="panel reward-feature silver-feature">
+              <span class="eyebrow" data-i18n="rewards.summary.claimableToken">
+                可领取项目代币
+              </span>
+              <strong id="rewards-token">
+                —
+              </strong>
+              <span class="micro" data-i18n="rewards.summary.tokenNote">
+                全球分红与最近结束礼池周期；不含更早未领取周期及独立锁仓批次
+              </span>
+            </div>
+          </div>
+          <div class="filter-tabs" role="tablist" aria-label="奖励类别">
+            <button data-filter="all" class="active" data-i18n="rewards.filter.all">
+              全部奖励
+            </button>
+            <button data-filter="bnb" data-i18n="rewards.filter.bnb">
+              BNB 奖励
+            </button>
+            <button data-filter="token" data-i18n="rewards.filter.token">
+              代币奖励
+            </button>
+            <button data-filter="lock" data-i18n="rewards.filter.lock">
+              锁仓释放
+            </button>
+          </div>
+          <div class="panel" id="reward-records">
+          </div>
+          <div class="panel release-panel">
+            <div>
+              <span class="section-kicker">
+                BUYBACK
+                &
+                RELEASE
+              </span>
+              <h2 data-i18n="rewards.vesting.title">
+                每笔独立锁仓，按批次释放
+              </h2>
+              <p data-i18n="rewards.vesting.description">
+                订单 10% 回购锁仓，先锁 15 天，再分 20 天释放；每天释放该批代币数量的 5%。另列 5% 回购销毁，不作为领取奖励。
+              </p>
+              <button class="text-btn" data-action="lock" data-i18n="rewards.vesting.details">
+                查看释放说明
+              </button>
+            </div>
+            <img src="assets/images/vault.webp" alt="金羊回购锁仓礼库" loading="lazy">
+          </div>
+        </section>
+        <section class="view" id="view-pools" hidden>
+          <div class="page-heading">
+            <div>
+              <span class="section-kicker">
+                THREE POOLS. TWO DAILY MOMENTS.
+              </span>
+              <h1 data-i18n="page.pools.title">
+                三羊礼池
+              </h1>
+              <p data-i18n="page.pools.description">
+                等级打开参与入口，有效权重决定当期份额。
+              </p>
+            </div>
+            <span class="outline-tag" id="pool-data-status">
+              连接钱包后读取礼池状态
+            </span>
+          </div>
+          <div class="pool-clock panel">
+            <div>
+              <svg>
+                <use href="#i-clock"/>
+              </svg>
+              <span data-i18n="pools.clock.title">
+                昼夜双场
+              </span>
+              <strong>
+                00:00
+                <i>
+                  /
+                </i>
+                12:00
+              </strong>
+              <span class="micro" data-i18n="pools.clock.releaseNote">
+                北京时间 · 各子池每期释放可分配余额的 5%
+              </span>
+              <span class="micro" data-i18n="pools.clock.countdownLabel">距下次结算</span>
+              <strong class="countdown" id="pool-page-countdown">00:00:00</strong>
+            </div>
+            <div class="pool-clock-actions">
+              <button class="button button-ghost" id="settle-world-epoch" type="button" data-action="settle-world-epoch" disabled>
+                连接钱包后查看待推进结算
+              </button>
+              <button class="button button-gold" id="settle-global-dividend" type="button" data-action="settle-global-dividend" disabled>
+                连接钱包后推进全球分红
+              </button>
+              <button class="text-btn" data-action="pool-rules" data-i18n="pools.action.rules">
+                结算与领取说明
+              </button>
+            </div>
+          </div>
+          <p class="micro" id="global-dividend-settlement-status" role="status" aria-live="polite">连接钱包后查看全球分红队列</p>
+          <div class="pool-batch-claim">
+            <button class="button button-gold" id="claim-pool-bnb-batch" type="button" data-action="claim-pool-bnb-batch" disabled>
+              连接钱包后查看可领金额
+            </button>
+          </div>
+          <div class="pool-cards" id="pool-cards">
+          </div>
+          <div class="panel pool-source">
+            <h3 data-i18n="pools.source.title">
+              礼池资金，从哪里来？
+            </h3>
+            <p data-i18n="pools.source.description">
+              订单金额的 15% + 实收交易税的 50% + 未达标矩阵奖分流，按规则买币后进入礼池。三个子池按 50% / 30% / 20% 分池；无人符合条件的子池继续累计。
+            </p>
+            <button class="button button-ghost" data-view="levels" data-i18n="pools.source.levels">
+              查看开通等级
+            </button>
+          </div>
+        </section>
+        <section class="view" id="view-invite" hidden>
+          <div class="page-heading">
+            <div>
+              <span class="section-kicker">
+                CONNECT PEOPLE. SHARE THE GIFT.
+              </span>
+              <h1 data-i18n="page.invite.title">
+                我的邀请
+              </h1>
+              <p data-i18n="page.invite.description">
+                推荐双奖，连接有礼。不考核奖励接收人自身等级。
+              </p>
+            </div>
+            <span class="outline-tag" data-i18n="invite.relationship">
+              邀请关系 · 链上数据
+            </span>
+          </div>
+          <div class="invite-hero panel">
+            <div>
+              <span class="section-kicker">
+                YOUR COMMUNITY
+              </span>
+              <h2 data-i18n="invite.community.title">
+                把伙伴连接起来。
+              </h2>
+              <p data-i18n="invite.community.rule">
+                直推 10% + 第 2–8 层团队合计 10%，按各自条件计奖。
+              </p>
+              <div class="invite-link">
+                <code id="invite-code">
+                  连接钱包后查看邀请链接
+                </code>
+                <button class="button button-gold" data-action="copy">
+                  <svg>
+                    <use href="#i-copy"/>
+                  </svg>
+                  <span data-i18n="invite.action.copy">复制</span>
+                </button>
+              </div>
+              <span class="micro" id="invite-note" data-i18n="invite.link.note">
+                分享邀请链接；新用户开通 LV1 时自动填入邀请码，可自行修改。
+              </span>
+            </div>
+            <img src="assets/images/gift.webp" alt="金羊社区礼盒" loading="lazy">
+          </div>
+          <div class="invite-stats" aria-label="邀请团队链上数据">
+            <article class="panel invite-stat-card">
+              <span data-i18n="invite.stats.direct">直推 LV3+</span>
+              <strong id="invite-direct-lv3">—</strong>
+              <small data-i18n="invite.stats.unlockCount">团队奖解锁人数</small>
+            </article>
+            <article class="panel invite-stat-card invite-stat-featured">
+              <span data-i18n="invite.stats.founder">联创资格</span>
+              <strong id="invite-founder-status">连接钱包查看</strong>
+              <small id="invite-founder-progress">5 名 LV5 直推 · 团队业绩 10 BNB</small>
+            </article>
+            <article class="panel invite-stat-card">
+              <span data-i18n="invite.stats.teamClaimable">团队 BNB 可领取</span>
+              <strong id="invite-team-claimable">—</strong>
+              <small data-i18n="invite.stats.liveBalance">链上实时余额</small>
+            </article>
+          </div>
+          <div class="invite-grid">
+            <div class="panel">
+              <div class="panel-heading">
+                <h2 data-i18n="invite.unlocks.title">
+                  团队奖解锁
+                </h2>
+                <span class="micro" data-i18n="invite.unlocks.note">
+                  按直推 LV3+ 人数解锁
+                </span>
+              </div>
+              <div id="invite-unlocks">
+              </div>
+            </div>
+            <div class="panel founder-panel">
+              <span class="section-kicker">
+                LEAD THE COMMUNITY
+              </span>
+              <h2 data-i18n="invite.founder.title">
+                领头羊库
+              </h2>
+              <p data-i18n="invite.founder.rule">
+                直推 5 名真实 LV5 + 团队业绩 10 BNB，达标后按规则参与。
+              </p>
+              <div class="qualification">
+                <span data-i18n="invite.founder.directLabel">
+                  真实 LV5 直推
+                </span>
+                <strong id="founder-direct">
+                  — / 5
+                </strong>
+              </div>
+              <div class="qualification">
+                <span data-i18n="invite.founder.volumeLabel">
+                  合格团队业绩
+                </span>
+                <strong id="founder-volume">
+                  — / 10 BNB
+                </strong>
+              </div>
+              <div class="founder-schedule">
+                <svg>
+                  <use href="#i-clock"/>
+                </svg>
+                <span>
+                  <span data-i18n="invite.founder.scheduleTime">北京时间 08:00</span>
+                  <br>
+                  <small data-i18n="invite.founder.scheduleNote">
+                    每日可分 BNB 均分，无人达标则累计
+                  </small>
+                </span>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+      <footer class="app-footer">
+        <span>
+          羊礼
+          <b>
+            GOAT FORTUNES
+          </b>
+        </span>
+        <span data-i18n="footer.network">
+          BSC 测试网 · 链上交易由钱包确认
+        </span>
+        <a class="text-btn" href="https://testnet.bscscan.com/address/0xdE6d68eFada95007FC6BC6D56122ceE22538af6b" target="_blank" rel="noopener" data-i18n="footer.vault">查看业务金库 ↗</a>
+      </footer>
     </div>
-  </header>
-
-  <main class="shell">
-    <section class="hero">
-      <div class="hero-copy">
-        <p class="eyebrow">YOUR GIFT JOURNEY</p>
-        <h1>一份礼遇，<br><em>层层开启。</em></h1>
-        <p class="hero-text">查看你的等级、推荐关系与奖励状态。当前页面为只读预览，不会发起链上交易。</p>
-        <div class="hero-actions">
-          <button id="heroConnectBtn" class="button button-gold">连接钱包查看</button>
-          <span id="connectionStatus" class="muted">钱包未连接</span>
+    <nav class="bottom-nav" aria-label="手机导航">
+      <button data-view="overview" class="active">
+        <svg>
+          <use href="#i-home"/>
+        </svg>
+        <span>
+          <span data-i18n="mobile.overview">总览</span>
+      </button>
+      <button data-view="levels">
+        <svg>
+          <use href="#i-level"/>
+        </svg>
+        <span>
+          <span data-i18n="mobile.levels">开礼</span>
+      </button>
+      <button data-view="matrix">
+        <svg>
+          <use href="#i-tree"/>
+        </svg>
+        <span>
+          <span data-i18n="mobile.matrix">公排</span>
+      </button>
+      <button data-view="pools">
+        <svg>
+          <use href="#i-pool"/>
+        </svg>
+        <span>
+          <span data-i18n="mobile.pools">礼池</span>
+      </button>
+      <button data-view="rewards">
+        <svg>
+          <use href="#i-wallet"/>
+        </svg>
+        <span>
+          <span data-i18n="mobile.rewards">奖励</span>
+      </button>
+      <button data-view="invite">
+        <svg>
+          <use href="#i-people"/>
+        </svg>
+        <span>
+          <span data-i18n="mobile.invite">邀请</span>
+      </button>
+    </nav>
+    <dialog id="app-dialog">
+      <div class="dialog-inner">
+        <div class="dialog-heading">
+          <div>
+            <span class="section-kicker">
+              GOAT FORTUNES
+            </span>
+            <h2 id="dialog-title">
+            </h2>
+          </div>
+          <button class="icon-btn" data-action="close" aria-label="关闭窗口">
+            <svg>
+              <use href="#i-close"/>
+            </svg>
+          </button>
+        </div>
+        <div id="dialog-content">
         </div>
       </div>
-      <div class="hero-art" aria-hidden="true">
-        <div class="halo"></div>
-        <div class="gift-box"><span>礼</span></div>
-        <div class="spark spark-one">✦</div>
-        <div class="spark spark-two">✧</div>
-        <div class="art-caption">OPEN YOUR<br><b>FORTUNE</b></div>
-      </div>
-      <div class="hero-foot">
-        <span>测试网只读模式</span><span class="foot-line"></span><span>不需要授权代币</span>
-      </div>
-    </section>
-
-    <section class="section-heading">
-      <div><p class="eyebrow">MY FORTUNES</p><h2>我的礼遇</h2></div>
-      <button id="refreshBtn" class="button button-quiet" disabled>刷新数据 ↻</button>
-    </section>
-
-    <section class="stats-grid">
-      <article class="card level-card">
-        <div class="card-label">当前等级 <span class="tiny-star">✦</span></div>
-        <div id="levelValue" class="level-value">—</div>
-        <div id="levelHint" class="card-note">连接钱包后读取</div>
-        <div class="level-track"><span id="levelProgress"></span></div>
-        <div class="track-labels"><span>LV1</span><span>LV7</span></div>
-      </article>
-      <article class="card">
-        <div class="card-label">下一等级</div>
-        <div id="nextLevelValue" class="metric-value">—</div>
-        <div id="nextPriceValue" class="card-note">— BNB</div>
-      </article>
-      <article class="card">
-        <div class="card-label">钱包 BNB</div>
-        <div id="bnbBalance" class="metric-value">—</div>
-        <div class="card-note">当前连接地址余额</div>
-      </article>
-      <article class="card">
-        <div class="card-label">项目代币</div>
-        <div id="tokenBalance" class="metric-value">—</div>
-        <div id="tokenSymbol" class="card-note">钱包余额</div>
-      </article>
-    </section>
-
-    <section class="content-grid">
-      <article class="panel">
-        <div class="panel-heading"><div><p class="eyebrow">YOUR POSITION</p><h3>推荐与矩阵位置</h3></div><span class="panel-icon">⌘</span></div>
-        <div class="info-row"><span>邀请码</span><b id="inviteCode">—</b></div>
-        <div class="info-row"><span>推荐人</span><b id="referrer">—</b></div>
-        <div class="info-row"><span>矩阵位置</span><b id="position">—</b></div>
-        <div class="info-row"><span>矩阵上级</span><b id="matrixParent">—</b></div>
-      </article>
-
-      <article class="panel reward-panel">
-        <div class="panel-heading"><div><p class="eyebrow">CLAIMABLE REWARDS</p><h3>奖励概览</h3></div><span class="panel-icon">✧</span></div>
-        <div class="reward-row"><span><i class="dot dot-gold"></i>直推奖励</span><b id="directReward">— BNB</b></div>
-        <div class="reward-row"><span><i class="dot dot-cream"></i>矩阵奖励</span><b id="matrixReward">— BNB</b></div>
-        <div class="reward-row"><span><i class="dot dot-blue"></i>全球分红</span><b id="globalReward">—</b></div>
-        <div class="reward-row"><span><i class="dot dot-green"></i>团队奖励</span><b id="teamReward">— BNB</b></div>
-        <p class="panel-footnote">奖励数据由 BSC 测试网业务金库实时读取。</p>
-      </article>
-    </section>
-
-    <section class="founder-card">
-      <div class="founder-copy">
-        <p class="eyebrow">CO-FOUNDER POOL</p>
-        <h3>联创资格</h3>
-        <p>资格条件：5 个直推达到 LV5，且 8 代团队业绩达到 10 BNB。</p>
-      </div>
-      <div class="founder-status">
-        <span id="founderBadge" class="badge">等待连接</span>
-        <div class="founder-numbers">
-          <div><small>直推 LV5</small><b id="directLv5">— / 5</b></div>
-          <div><small>8 代业绩</small><b id="teamVolume">— BNB</b></div>
-        </div>
-      </div>
-    </section>
-
-    <section class="notice">
-      <span class="notice-icon">i</span>
-      <p id="pageStatus">连接钱包后读取链上信息。此页面不会请求签名或发起交易。</p>
-    </section>
-
-    <footer>
-      <span>WORLD GIFT · BSC TESTNET</span>
-      <span class="contract-address">VAULT <b>0x22fd…91D4</b></span>
-    </footer>
-  </main>
-</body>
+    </dialog>
+    <div class="toast" id="toast" role="status" aria-live="polite">
+    </div>
+    <script>
+      const appDialog = document.getElementById("app-dialog");
+      const renderVestingGuide = () => {
+        const english = document.documentElement.lang === "en";
+        document.getElementById("dialog-title").textContent = english ? "Buyback Vesting · Rules & Limits" : "回购锁仓释放 · 机制与边界";
+        document.getElementById("dialog-content").innerHTML = english
+          ? `<div class="vesting-guide"><p class="dialog-text vesting-guide-intro">Each order creates a separate vesting batch. Amounts, timing, and claimable balances follow the on-chain record.</p><div class="vesting-guide-steps"><section><b>01</b><div><strong>Buyback & batch</strong><p>10% of the order is used to buy project tokens for the payer. Each order is tracked as its own batch; the actual token amount depends on execution.</p></div></section><section><b>02</b><div><strong>15-day lock</strong><p>The lock starts from that batch's on-chain buyback time. No tokens from the batch are claimable during this period.</p></div></section><section><b>03</b><div><strong>20-day release</strong><p>After the lock, the batch vests linearly over 20 days at 5% per day. Unclaimed vested tokens remain claimable; each batch is timed independently.</p></div></section></div><div class="vesting-guide-boundary"><strong>Important boundaries</strong><ul><li>Vested tokens are not transferred automatically. Claim them from the batch and confirm the transaction in your wallet; gas applies.</li><li>The separate 5% buyback-and-burn allocation is destroyed and is not a personal reward.</li><li>Vested tokens are separate from BNB rewards and are excluded from the shared reward cap. Token value is not guaranteed.</li><li>Actual buyback amount, release progress, and claimable balance are determined by the chain.</li></ul></div><button class="button button-gold" type="button" data-action="close">Got It</button></div>`
+          : `<div class="vesting-guide"><p class="dialog-text vesting-guide-intro">每笔订单单独生成一个锁仓批次；实际数量、时间进度和可领取余额以链上记录为准。</p><div class="vesting-guide-steps"><section><b>01</b><div><strong>回购与分批</strong><p>订单金额的 10% 用于为付款人回购项目代币。每笔订单独立记录为一个批次，实际买入数量以成交结果为准。</p></div></section><section><b>02</b><div><strong>锁定 15 天</strong><p>锁定期从该批次链上回购时间起算；锁定期内，该批次代币不可领取。</p></div></section><section><b>03</b><div><strong>20 天线性释放</strong><p>锁定期结束后，该批次在 20 天内线性释放，每天释放该批次总量的 5%。未领取的已释放代币继续保留可领；各批次分别计时。</p></div></section></div><div class="vesting-guide-boundary"><strong>规则边界</strong><ul><li>代币不会自动转入钱包；需按批次主动领取并在钱包确认交易，Gas 由领取者承担。</li><li>另列的订单金额 5% 回购销毁部分不归个人，不属于可领取奖励。</li><li>锁仓代币与 BNB 奖励分开，不计入共享奖励额度；代币价值不作保证。</li><li>实际回购数量、释放进度和可领取余额以链上数据为准。</li></ul></div><button class="button button-gold" type="button" data-action="close">我知道了</button></div>`;
+        appDialog.dataset.vestingGuide = "true";
+        if (!appDialog.open) appDialog.showModal();
+      };
+      const renderPoolGuide = () => {
+        const english = document.documentElement.lang === "en";
+        document.getElementById("dialog-title").textContent = english ? "Gift Pools · Settlement & Claims" : "三羊礼池 · 结算与领取规则";
+        document.getElementById("dialog-content").innerHTML = english
+          ? `<div class="pool-guide"><p class="dialog-text pool-guide-intro">Pool balances and claimable amounts are based on on-chain settlement records. A countdown reaching zero does not itself settle a period.</p><div class="pool-guide-steps"><section><b>01</b><div><strong>Funding & pool shares</strong><p>Pool funding includes 15% of orders, 50% of collected transaction tax, and matrix rewards routed under the rules. After token buyback, the three sub-pools are allocated 50% / 30% / 20%.</p></div></section><section><b>02</b><div><strong>Twice-daily settlement</strong><p>Settlement windows are 00:00 and 12:00 Beijing time. In each sub-pool, 5% of its distributable balance is released for a period. Settlement must be triggered on-chain; the displayed time is a schedule, not proof of completion.</p></div></section><section><b>03</b><div><strong>Eligibility & claiming</strong><p>LV5, LV6, and LV7 pools require their corresponding levels and effective weight. After a period is settled, claim the available BNB or tokens and confirm in your wallet; gas applies.</p></div></section></div><div class="pool-guide-boundary"><strong>Important boundaries</strong><ul><li>If no user qualifies for a sub-pool, its distributable amount carries forward under the rules; it is not paid to an ineligible user.</li><li>Unsettled amounts are not yet claimable. A successful on-chain settlement and the pool's eligibility rules determine the actual claim.</li><li>Displayed balances, period status, eligibility, and claimable amounts follow the chain. Wallet confirmation and gas are required for claims.</li></ul></div><button class="button button-gold" type="button" data-action="close">Got It</button></div>`
+          : `<div class="pool-guide"><p class="dialog-text pool-guide-intro">礼池余额和可领取金额以链上结算记录为准。倒计时归零只代表到达计划时间，不代表该期已完成结算。</p><div class="pool-guide-steps"><section><b>01</b><div><strong>资金来源与分池</strong><p>礼池资金包括订单金额的 15%、实收交易税的 50%，以及按规则分流的矩阵奖励；按规则回购代币后，三个子池按 50% / 30% / 20% 分配。</p></div></section><section><b>02</b><div><strong>每日两场结算</strong><p>结算时间为北京时间 00:00 和 12:00。每个子池每期释放其可分配余额的 5%；需在链上手动触发结算，页面时间仅为计划提示，不代表结算已完成。</p></div></section><section><b>03</b><div><strong>资格与领取</strong><p>丰礼池、盛礼池、尊礼池分别按对应等级及有效权重判断资格。某期结算完成后，按页面显示领取可领的 BNB 或代币，并在钱包确认交易；Gas 由领取者承担。</p></div></section></div><div class="pool-guide-boundary"><strong>规则边界</strong><ul><li>某子池无人符合资格时，可分配金额按规则继续累计，不会发给未达标用户。</li><li>尚未完成链上结算的金额不能视为可领取；实际领取资格以对应子池规则为准。</li><li>余额、期数状态、资格人数和可领取金额以链上数据为准；领取需要钱包确认并支付 Gas。</li></ul></div><button class="button button-gold" type="button" data-action="close">我知道了</button></div>`;
+        appDialog.dataset.poolGuide = "true";
+        if (!appDialog.open) appDialog.showModal();
+      };
+      document.addEventListener("click", (event) => {
+        if (event.target.closest('#view-pools [data-action="pool-rules"]')) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          renderPoolGuide();
+          return;
+        }
+        if (event.target.closest('#view-rewards [data-action="lock"]')) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          renderVestingGuide();
+          return;
+        }
+        if (event.target.closest("#language-switch")) {
+          if (appDialog.dataset.vestingGuide === "true") window.setTimeout(renderVestingGuide, 0);
+          if (appDialog.dataset.poolGuide === "true") window.setTimeout(renderPoolGuide, 0);
+        }
+        const closeButton = event.target.closest('#app-dialog [data-action="close"]');
+        if (closeButton) appDialog.close();
+      }, true);
+      appDialog.addEventListener("close", () => {
+        delete appDialog.dataset.vestingGuide;
+        delete appDialog.dataset.poolGuide;
+      });
+      const replaceDividendLabels = (value) => value
+        .replace(/全球分红|全局分红/gu, "羊群分红")
+        .replace(/世界奖池|世界礼池/gu, "三羊礼池")
+        .replace(/\bglobal dividends?\b/giu, (match) => {
+          const label = match[0] === match[0].toLowerCase() ? "sheep herd dividend" : "Sheep Herd Dividend";
+          return label + (match.toLowerCase().endsWith("s") ? "s" : "");
+        })
+        .replace(/\bworld(?: gift)? pools?\b/giu, (match) => {
+          const label = match[0] === match[0].toLowerCase() ? "three sheep gift pool" : "Three Sheep Gift Pool";
+          return label + (match.toLowerCase().endsWith("s") ? "s" : "");
+        });
+      const syncDividendLabels = (root) => {
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        while (walker.nextNode()) {
+          const node = walker.currentNode;
+          const updated = replaceDividendLabels(node.nodeValue);
+          if (updated !== node.nodeValue) node.nodeValue = updated;
+        }
+        root.querySelectorAll?.("[aria-label], [title], [placeholder]").forEach((element) => {
+          for (const attribute of ["aria-label", "title", "placeholder"]) {
+            const value = element.getAttribute(attribute);
+            if (value) element.setAttribute(attribute, replaceDividendLabels(value));
+          }
+        });
+      };
+      syncDividendLabels(document.body);
+      new MutationObserver((records) => {
+        for (const record of records) {
+          if (record.type === "characterData") {
+            const updated = replaceDividendLabels(record.target.nodeValue);
+            if (updated !== record.target.nodeValue) record.target.nodeValue = updated;
+          } else {
+            record.addedNodes.forEach((node) => {
+              if (node.nodeType === Node.TEXT_NODE) {
+                node.nodeValue = replaceDividendLabels(node.nodeValue);
+              } else if (node.nodeType === Node.ELEMENT_NODE) syncDividendLabels(node);
+            });
+          }
+        }
+      }).observe(document.body, { childList:true, characterData:true, subtree:true });
+      const heroTitleEnd = document.querySelector('#view-overview .hero h1 em[data-i18n="home.hero.titleEnd"]');
+      if (heroTitleEnd) {
+        new MutationObserver(() => {
+          const title = heroTitleEnd.textContent;
+          const withoutPeriod = title.replace(/[。.!！?？]+$/u, "");
+          if (title !== withoutPeriod) heroTitleEnd.textContent = withoutPeriod;
+        }).observe(heroTitleEnd, { childList:true, characterData:true, subtree:true });
+      }
+    </script>
+  </body>
 </html>
