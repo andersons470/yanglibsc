@@ -1,4 +1,5 @@
 import { ethers } from "https://cdn.jsdelivr.net/npm/ethers@6.13.4/+esm";
+import { displayMatrixPosition, readMatrixPositionOrdering } from "./matrix-position.mjs";
 
 const CONFIG = {
   chainId: 97n,
@@ -86,7 +87,8 @@ const MANAGER_ABI = [
   "function directLv3PlusCount(address) view returns (uint256)",
   "function userByInviteCode(uint32) view returns (address)",
   "function levelOf(address) view returns (uint8)",
-  "function userAtPosition(uint256) view returns (address)"
+  "function userAtPosition(uint256) view returns (address)",
+  "function matrixPositionOrdering() view returns (uint8)"
 ];
 
 const BUSINESS_ERROR_INTERFACE = new ethers.Interface([
@@ -482,7 +484,7 @@ const NAV_TRANSLATIONS = {
   "matrix.map.cacheNote": { zh: "公排查询结果缓存 5 分钟，可手动更新；地址与等级点击后读取", en: "Matrix results are cached for 5 minutes and can be refreshed manually. Address and level load when selected." },
   "matrix.runtime.connect": { zh: "连接钱包后查看真实公排位置。", en: "Connect your wallet to view your on-chain matrix position." },
   "matrix.runtime.activate": { zh: "开通 LV1 后生成链上排位。", en: "Your on-chain position is assigned after activating LV1." },
-  "matrix.runtime.toolbar": { zh: "从 #{root} 展开 · 下方七层", en: "From #{root} · Seven levels below" },
+  "matrix.runtime.toolbar": { zh: "从我的位置展开 · 下方七层", en: "From my position · Seven levels below" },
   "matrix.runtime.zoomOut": { zh: "缩小", en: "Zoom out" },
   "matrix.runtime.zoomIn": { zh: "放大", en: "Zoom in" },
   "matrix.runtime.fit": { zh: "全景", en: "Fit" },
@@ -510,6 +512,7 @@ const NAV_TRANSLATIONS = {
   "matrix.dialog.title": { zh: "公排位置 · #{position}", en: "Matrix Position · #{position}" },
   "matrix.dialog.data": { zh: "链上真实位置数据", en: "On-chain Position Data" },
   "matrix.dialog.position": { zh: "位置", en: "Position" },
+  "matrix.dialog.chainPosition": { zh: "链上位置编号", en: "On-chain Position ID" },
   "matrix.dialog.level": { zh: "等级", en: "Level" },
   "matrix.dialog.address": { zh: "地址", en: "Address" },
   "matrix.dialog.status": { zh: "状态", en: "Status" },
@@ -881,6 +884,7 @@ let provider = null;
 const readProvider = new ethers.JsonRpcProvider(CONFIG.readRpc, undefined, { batchMaxCount: 1 });
 let account = "";
 let chainData = null;
+let matrixPositionOrdering = 0;
 let chainDataAccount = "";
 let readRequestId = 0;
 let activeView = "overview";
@@ -1437,7 +1441,7 @@ function applyOverviewDynamicLanguage(data = chainData) {
       : canStartReinvest ? reinvestLevel === 1 ? t("home.runtime.startRound") : t("home.runtime.reinvestLevel").replace("{level}", reinvestLevel)
         : t("home.runtime.reinvestUnavailable");
   }
-  text("#my-position", data.player.positionId ? `# ${data.player.positionId}` : t("home.runtime.unranked"));
+  text("#my-position", data.player.positionId ? `# ${displayMatrixPosition(data.player.positionId, matrixPositionOrdering)}` : t("home.runtime.unranked"));
   text("#my-coverage", level ? t("home.runtime.coverage").replace("{level}", level) : t("home.runtime.unranked"));
 }
 
@@ -1511,7 +1515,7 @@ function renderChainData() {
         : NAV_TRANSLATIONS["home.runtime.reinvestUnavailable"][currentLanguage];
   }
   text("#my-position", data.player.positionId
-    ? `# ${data.player.positionId}`
+    ? `# ${displayMatrixPosition(data.player.positionId, matrixPositionOrdering)}`
     : "未排位");
   text("#my-coverage", level ? `第 1–${level} 层` : "尚未排位");
   text("#rewards-bnb", formatBNB(totalClaimableBNB(data)));
@@ -1576,7 +1580,7 @@ function renderMatrixSummary(data = chainData) {
   if (!data?.player) return;
   const level = Number(data.player.level);
   text("#my-position", data.player.positionId
-    ? `# ${data.player.positionId}`
+    ? `# ${displayMatrixPosition(data.player.positionId, matrixPositionOrdering)}`
     : NAV_TRANSLATIONS["matrix.summary.unrankedPosition"][currentLanguage]);
   text("#my-coverage", level
     ? NAV_TRANSLATIONS["home.runtime.coverage"][currentLanguage].replace("{level}", level)
@@ -1596,7 +1600,7 @@ function applyMatrixLanguage() {
   }
 
   const toolbarLabel = toolbar.querySelector(":scope > span");
-  if (toolbarLabel) toolbarLabel.textContent = t("matrix.runtime.toolbar").replace("{root}", matrixMapRoot);
+  if (toolbarLabel) toolbarLabel.textContent = t("matrix.runtime.toolbar");
   const actionLabels = {
     minus: "matrix.runtime.zoomOut",
     plus: "matrix.runtime.zoomIn",
@@ -1636,16 +1640,17 @@ function applyMatrixLanguage() {
     const record = matrixNodeCache.get(position);
     const occupied = isSelf || (record && record.address.toLowerCase() !== ethers.ZeroAddress.toLowerCase());
     const level = record?.level;
+    const displayPosition = displayMatrixPosition(position, matrixPositionOrdering);
     const label = node.querySelector(".matrix-node-id");
-    if (label) label.textContent = isSelf ? t("matrix.runtime.self") : `#${position}`;
-    const title = isSelf ? t("matrix.runtime.nodeAriaSelf").replace("{position}", position)
-      : !record ? t("matrix.runtime.nodeAriaQuery").replace("{position}", position)
-        : !occupied ? t("matrix.runtime.nodeAriaVacant").replace("{position}", position)
-          : level === null ? t("matrix.runtime.nodeAriaOccupied").replace("{position}", position)
-            : t("matrix.runtime.nodeAriaLevel").replace("{position}", position).replace("{level}", level);
+    if (label) label.textContent = t("matrix.runtime.self");
+    const title = isSelf ? t("matrix.runtime.nodeAriaSelf").replace("{position}", displayPosition)
+      : !record ? t("matrix.runtime.nodeAriaQuery").replace("{position}", displayPosition)
+        : !occupied ? t("matrix.runtime.nodeAriaVacant").replace("{position}", displayPosition)
+          : level === null ? t("matrix.runtime.nodeAriaOccupied").replace("{position}", displayPosition)
+            : t("matrix.runtime.nodeAriaLevel").replace("{position}", displayPosition).replace("{level}", level);
     node.setAttribute("aria-label", title);
     const titleElement = node.querySelector("title");
-    if (titleElement) titleElement.textContent = title;
+    if (titleElement) titleElement.textContent = isSelf ? t("matrix.runtime.self") : t("matrix.runtime.clickQuery");
   });
   const legendKeys = ["matrix.runtime.self", "matrix.runtime.hasData", "matrix.runtime.clickQuery", "matrix.runtime.vacant"];
   container.querySelectorAll(".matrix-map-legend > span").forEach((item, index) => {
@@ -1709,12 +1714,13 @@ function renderMatrix(data = chainData) {
         edges += `<path class="matrix-edge ${occupied ? "occupied" : ""}" data-edge-to="${key}" d="M${px},${py} C${px + 100},${py} ${x - 100},${y} ${x},${y}"/>`;
       }
       const radius = depth <= 5 ? 18 : depth === 6 ? 7 : 3.5;
-      const label = depth <= 5 ? `<text class="matrix-node-id" y="-${radius + 13}">${isSelf ? "我的位置" : `#${key}`}</text>` : "";
-      const title = isSelf ? `我的位置 #${key}` : `公排位置 #${key}，点击查询链上信息`;
-      nodes += `<g class="matrix-node ${isSelf ? "self" : occupied ? "filled" : record ? "vacant" : "unchecked"}" data-matrix-position="${key}" role="button" tabindex="0" aria-label="${title}" transform="translate(${x},${y})"><circle r="${radius}"/>${label}<text class="matrix-node-value" y="4">${depth <= 5 ? (isSelf ? Number(data.player.level) : record?.level ? `LV${record.level}` : record ? "—" : "") : ""}</text><title>${title}</title></g>`;
+      const displayPosition = displayMatrixPosition(key, matrixPositionOrdering);
+      const label = isSelf ? `<text class="matrix-node-id" y="-${radius + 13}">我的位置</text>` : "";
+      const title = isSelf ? `我的位置 #${displayPosition}` : `公排位置 #${displayPosition}，点击查询链上信息`;
+      nodes += `<g class="matrix-node ${isSelf ? "self" : occupied ? "filled" : record ? "vacant" : "unchecked"}" data-matrix-position="${key}" role="button" tabindex="0" aria-label="${title}" transform="translate(${x},${y})"><circle r="${radius}"/>${label}<text class="matrix-node-value" y="4">${depth <= 5 ? (isSelf ? Number(data.player.level) : record?.level ? `LV${record.level}` : record ? "—" : "") : ""}</text><title>${isSelf ? "我的位置" : "点击查询"}</title></g>`;
     }
   }
-  container.innerHTML = `<div class="matrix-map-toolbar"><span>从 #${matrixMapRoot} 展开 · 下方七层</span><div><button type="button" data-matrix-action="minus" aria-label="缩小">−</button><button type="button" data-matrix-action="plus" aria-label="放大">＋</button><button type="button" data-matrix-action="fit">全景</button><button type="button" data-matrix-action="locate">定位我</button></div></div><div class="matrix-map-viewport" tabindex="0" aria-label="七层真实公排位置图"><svg class="matrix-map-svg" role="group" viewBox="0 0 ${MATRIX_MAP.width} ${MATRIX_MAP.height}"><defs><linearGradient id="matrix-silver" x2="1" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#e2e8f0"/></linearGradient><linearGradient id="matrix-gold" x2="1" y2="1"><stop stop-color="#fff7db"/><stop offset="1" stop-color="#e3c66e"/></linearGradient><linearGradient id="matrix-self" x2="1" y2="1"><stop stop-color="#ffe984"/><stop offset="1" stop-color="#e9b62b"/></linearGradient></defs>${Array.from({length:8},(_,d)=>`<text class="matrix-layer" x="${100+d*198}" y="30">${d ? `第 ${d} 层` : "我"}</text>`).join("")}${edges}${nodes}</svg></div><div class="matrix-map-legend"><span><i class="self"></i>我的位置</span><span><i class="filled"></i>已查询·有人</span><span><i class="unchecked"></i>点击查询</span><span><i class="vacant"></i>空位</span></div><div class="matrix-node-detail" id="matrix-node-detail" aria-live="polite">点击任一位置，按需读取链上地址与等级。</div>`;
+  container.innerHTML = `<div class="matrix-map-toolbar"><span>从我的位置展开 · 下方七层</span><div><button type="button" data-matrix-action="minus" aria-label="缩小">−</button><button type="button" data-matrix-action="plus" aria-label="放大">＋</button><button type="button" data-matrix-action="fit">全景</button><button type="button" data-matrix-action="locate" aria-label="定位我">定位我</button></div></div><div class="matrix-map-viewport" tabindex="0" aria-label="七层真实公排位置图"><svg class="matrix-map-svg" role="group" viewBox="0 0 ${MATRIX_MAP.width} ${MATRIX_MAP.height}"><defs><linearGradient id="matrix-silver" x2="1" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#e2e8f0"/></linearGradient><linearGradient id="matrix-gold" x2="1" y2="1"><stop stop-color="#fff7db"/><stop offset="1" stop-color="#e3c66e"/></linearGradient><linearGradient id="matrix-self" x2="1" y2="1"><stop stop-color="#ffe984"/><stop offset="1" stop-color="#e9b62b"/></linearGradient></defs>${Array.from({length:8},(_,d)=>`<text class="matrix-layer" x="${100+d*198}" y="30">${d ? `第 ${d} 层` : "我"}</text>`).join("")}${edges}${nodes}</svg></div><div class="matrix-map-legend"><span><i class="self"></i>我的位置</span><span><i class="filled"></i>已查询·有人</span><span><i class="unchecked"></i>点击查询</span><span><i class="vacant"></i>空位</span></div><div class="matrix-node-detail" id="matrix-node-detail" aria-live="polite">点击任一位置，按需读取链上地址与等级。</div>`;
   const toolbar = container.querySelector(".matrix-map-toolbar");
   toolbar?.insertAdjacentHTML("afterend", `<div class="matrix-layer-controls" aria-label="按层查询公排位置">${Array.from({length:MATRIX_MAP.depth},(_,index)=>`<button type="button" data-matrix-action="layer" data-matrix-layer="${index+1}">查询第 ${index+1} 层</button>`).join("")}</div>`);
   container.querySelectorAll("[data-matrix-layer]").forEach((button) => {
@@ -1724,7 +1730,6 @@ function renderMatrix(data = chainData) {
   });
   applyMatrixMapScale(MATRIX_MAP.scale);
   bindMatrixMapDrag($(".matrix-map-viewport"));
-  renderMatrixNodeDetail(matrixMapRoot, matrixNodeCache.get(matrixMapRoot));
   applyMatrixLanguage();
   requestAnimationFrame(() => controlMatrixMap("locate"));
 }
@@ -1765,6 +1770,7 @@ function bindMatrixMapDrag(viewport) {
 
 function updateMatrixNodeVisual(position, record) {
   const occupied = record.address.toLowerCase() !== ethers.ZeroAddress.toLowerCase();
+  const displayPosition = displayMatrixPosition(position, matrixPositionOrdering);
   const node = $(`[data-matrix-position="${position}"]`);
   if (node) {
     node.classList.toggle("filled", occupied && position !== matrixMapRoot);
@@ -1773,8 +1779,8 @@ function updateMatrixNodeVisual(position, record) {
     const value = node.querySelector(".matrix-node-value");
     if (value && record.level !== null) value.textContent = record.level ? `LV${record.level}` : "—";
     node.setAttribute("aria-label", occupied
-      ? record.level === null ? `公排位置 #${position}，已占位，点击查看等级与地址` : `公排位置 #${position}，LV${record.level}，点击查看地址`
-      : `公排位置 #${position}，空位`);
+      ? record.level === null ? `公排位置 #${displayPosition}，已占位，点击查看等级与地址` : `公排位置 #${displayPosition}，LV${record.level}，点击查看地址`
+      : `公排位置 #${displayPosition}，空位`);
   }
   $(`[data-edge-to="${position}"]`)?.classList.toggle("occupied", occupied);
 }
@@ -1784,7 +1790,8 @@ function showMatrixPositionDialog(position, record = null, message = "") {
   const dialog = $("#app-dialog");
   if (dialog) dialog.dataset.matrixPosition = String(position);
   const t = (key) => NAV_TRANSLATIONS[key][currentLanguage];
-  text("#dialog-title", t("matrix.dialog.title").replace("{position}", position));
+  const displayPosition = displayMatrixPosition(position, matrixPositionOrdering);
+  text("#dialog-title", t("matrix.dialog.title").replace("{position}", displayPosition));
   const content = $("#dialog-content");
   if (!content) return notify(message || "无法打开公排位置详情。");
   const displayMessage = message.includes("读取该位置等级")
@@ -1795,11 +1802,15 @@ function showMatrixPositionDialog(position, record = null, message = "") {
         ? t("matrix.dialog.readFailed")
         : message;
   const occupied = record && record.address.toLowerCase() !== ethers.ZeroAddress.toLowerCase();
+  const chainPosition = matrixPositionOrdering === 1
+    ? `<div class="matrix-position-row"><span>${t("matrix.dialog.chainPosition")}</span><strong>#${position}</strong></div>`
+    : "";
+  const positionRow = `<div class="matrix-position-row"><span>${t("matrix.dialog.position")}</span><strong>#${displayPosition}</strong></div>${chainPosition}`;
   const rows = record
     ? occupied
-      ? `<div class="matrix-position-row"><span>${t("matrix.dialog.position")}</span><strong>#${position}</strong></div><div class="matrix-position-row"><span>${t("matrix.dialog.level")}</span><strong>${record.level === null ? t("matrix.dialog.levelLoading") : `LV${record.level}`}</strong></div><div class="matrix-position-row matrix-position-address"><span>${t("matrix.dialog.address")}</span><code>${record.address}</code></div>`
-      : `<div class="matrix-position-row"><span>${t("matrix.dialog.position")}</span><strong>#${position}</strong></div><div class="matrix-position-row"><span>${t("matrix.dialog.status")}</span><strong>${t("matrix.dialog.vacant")}</strong></div>`
-    : `<div class="matrix-position-row"><span>${t("matrix.dialog.position")}</span><strong>#${position}</strong></div><p class="dialog-text matrix-position-loading">${displayMessage || t("matrix.dialog.loadingAddress")}</p>`;
+      ? `${positionRow}<div class="matrix-position-row"><span>${t("matrix.dialog.level")}</span><strong>${record.level === null ? t("matrix.dialog.levelLoading") : `LV${record.level}`}</strong></div><div class="matrix-position-row matrix-position-address"><span>${t("matrix.dialog.address")}</span><code>${record.address}</code></div>`
+      : `${positionRow}<div class="matrix-position-row"><span>${t("matrix.dialog.status")}</span><strong>${t("matrix.dialog.vacant")}</strong></div>`
+    : `${positionRow}<p class="dialog-text matrix-position-loading">${displayMessage || t("matrix.dialog.loadingAddress")}</p>`;
   content.innerHTML = `<div class="matrix-position-dialog"><p class="dialog-text">${t("matrix.dialog.data")}</p>${rows}</div>`;
   if (dialog && !dialog.open) dialog.showModal();
 }
@@ -1808,7 +1819,7 @@ function renderMatrixNodeDetail(position, record) {
   if (!record) return;
   updateMatrixNodeVisual(position, record);
   const detail = $("#matrix-node-detail");
-  if (detail) detail.textContent = NAV_TRANSLATIONS["matrix.runtime.detailLoaded"][currentLanguage].replace("{position}", position);
+  if (detail) detail.textContent = NAV_TRANSLATIONS["matrix.runtime.detailLoaded"][currentLanguage].replace("{position}", displayMatrixPosition(position, matrixPositionOrdering));
 }
 
 async function loadMatrixPosition(positionText) {
@@ -4556,6 +4567,9 @@ async function refreshChainData(force = true) {
     const vault = new ethers.Contract(CONFIG.vault, VAULT_ABI, readProvider);
     const manager = new ethers.Contract(CONFIG.manager, MANAGER_ABI, readProvider);
     const token = new ethers.Contract(CONFIG.token, TOKEN_ABI, readProvider);
+    const positionOrdering = await readMatrixPositionOrdering(manager);
+    if (requestId !== readRequestId || requestedAccount !== account) return;
+    matrixPositionOrdering = positionOrdering;
 
     const founderDay = BigInt(Math.floor(block.timestamp / 86400));
     const currentEpoch = BigInt(Math.floor((block.timestamp + 8 * 60 * 60) / (12 * 60 * 60)));
