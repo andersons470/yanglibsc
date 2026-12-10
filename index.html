@@ -10,7 +10,7 @@
     </title>
     <link rel="icon" href="logo.webp" type="image/webp">
     <link rel="stylesheet" href="css/style.css?v=20261210-pool-token-funding-v1">
-    <script type="module" src="js/chain-readonly-live.js?v=20261210-mainnet-migrated-v2"></script>
+    <script type="module" src="js/chain-readonly-live.js?v=20261210-legacy-tax-v1"></script>
     <script type="module" src="js/lock-batch-token-details.js?v=20261210-mainnet-migrated-v1"></script>
     <script type="module" src="js/pool-token-funding.js?v=20261210-mainnet-migrated-v1"></script>
   </head>
@@ -470,8 +470,9 @@
           <section class="tax-allocation-panel" aria-labelledby="tax-allocation-title">
             <div class="tax-allocation-heading">
               <span class="section-kicker">TAX ALLOCATION</span>
-              <h2 id="tax-allocation-title" data-i18n="tax.heading">交易税分配</h2>
+              <h2 id="tax-allocation-title" data-i18n="tax.heading">旧金库交易税分配</h2>
             </div>
+            <p class="micro" data-i18n="tax.legacy.notice">仅处理旧金库税收，资金按旧合约规则分配，不会转入新金库。</p>
             <div class="tax-route-grid" aria-label="交易税分配比例">
               <article class="tax-route-card tax-route-world"><strong>50%</strong><span data-i18n="allocation.route.pool">三羊礼池</span></article>
               <article class="tax-route-card tax-route-founder"><strong>20%</strong><span data-i18n="tax.route.founder">联创奖励</span></article>
