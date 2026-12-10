@@ -1,15 +1,15 @@
 import { ethers } from "https://cdn.jsdelivr.net/npm/ethers@6.13.4/+esm";
 import { displayMatrixPosition, readMatrixPositionOrdering } from "./matrix-position.mjs";
-import { worldSettlementCall } from "./world-settlement.mjs";
+import { worldSettlementCall } from "./world-settlement.mjs?v=20261210-batch-v2";
 
 const CONFIG = {
   chainId: 56n,
-  readRpc: "https://rpc.ankr.com/bsc/79933c434b129746bce3bab41e14839cdf840acbf4c1db40b2a3db882cc243c7",
+  readRpc: "https://bsc-rpc.publicnode.com",
   mainnetContractsConfigured: true,
-  worldSettlementMode: "legacy",
-  orderPurchasesPaused: true,
-  vault: "0x0331956b21BcAD6b0a0d4fF224acfF7EAF7D21f8",
-  manager: "0x7967978Fe9263dFb230544a16d29fe08FC1BaFb5",
+  worldSettlementMode: "batch-v2",
+  orderPurchasesPaused: false,
+  vault: "0x19Eb339235B4966FAEeAE36Fb2e1409A6B1AA7c4",
+  manager: "0x6f71ADA8b2a526cE0F91A5150B47FF708c521d79",
   token: "0xe8ef58e6a2259b5cc3a544b5cb4a64b5ee4d7777"
 };
 
@@ -19,7 +19,7 @@ const VAULT_ABI = [
   "function claimDirectAndMatrixRewards() returns (uint256 amount)",
   "function claimTeamRewards() returns (uint256 amount)",
   "function settleWorldEpochs(uint256 maxEpochs) returns (uint256 processed)",
-  "function settleWorldEpochsWithBatch(uint256 maxEpochs,uint256 maxPrizeUsers,uint256 maxFounderDays) returns (uint256 processed,uint256 processedPrizeUsers,uint256 processedFounderDays)",
+  "function settleWorldEpochsWithBatch(uint256 maxEpochs,uint256 maxPrizeUsers) returns (uint256 processed)",
   "function settleGlobalDividendOrders(uint256 maxUserEntries) returns (uint256 processed)",
   "function buybackExecutor() view returns (address)",
   "function prizePool() view returns (address)",
@@ -2608,8 +2608,8 @@ function showWorldSettlementDialog() {
   text("#dialog-title", "推进链上结算");
   const content = $("#dialog-content");
   if (!content) return notify("无法打开结算确认窗口。");
-  const batchFields = CONFIG.worldSettlementMode === "batch"
-    ? `<p class="dialog-text">礼池每笔最多处理 <input id="settlement-prize-users" type="number" min="1" max="100" step="1" value="50" aria-label="礼池记录数"> 条记录；联创最多处理 <input id="settlement-founder-days" type="number" min="1" max="31" step="1" value="1" aria-label="联创天数"> 天。批次越大可能需要更多 Gas。</p>`
+  const batchFields = CONFIG.worldSettlementMode === "batch-v2"
+    ? `<p class="dialog-text">礼池每笔最多处理 <input id="settlement-prize-users" type="number" min="1" max="100" step="1" value="50" aria-label="礼池记录数"> 条记录；联创每笔最多推进 1 天。批次越大可能需要更多 Gas。</p>`
     : `<p class="dialog-text">当前为旧金库接口，礼池批次由链上合约固定，不能在页面调整。</p>`;
   content.innerHTML = `<p class="dialog-text">${progress.label}。按顺序推进已结束的 12 小时礼池周期；每笔最多推进 1 期，积压时需再次提交。</p>
     <p class="dialog-text">周期队列追平后，合约也会结算到期联创日（北京时间 08:00 切日）。若换币或全球分红队列仍在处理中，交易可能确认但推进 0 期，可稍后刷新再试。倒计时到点不代表结算已完成。</p>
@@ -2641,8 +2641,7 @@ async function triggerWorldSettlement() {
   };
   setLoading(true, "核对网络与钱包…");
   try {
-    const call = worldSettlementCall(CONFIG.worldSettlementMode,
-      $("#settlement-prize-users")?.value, $("#settlement-founder-days")?.value);
+    const call = worldSettlementCall(CONFIG.worldSettlementMode, $("#settlement-prize-users")?.value);
     if (!provider || !account) throw new Error("请先连接钱包。");
     const network = await provider.getNetwork();
     if (network.chainId !== CONFIG.chainId) throw new Error("请在钱包中手动切换到 BSC 主网。");
