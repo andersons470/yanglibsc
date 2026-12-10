@@ -1,7 +1,7 @@
 import { ethers } from "https://cdn.jsdelivr.net/npm/ethers@6.13.4/+esm";
 
 const RPC_URL = "https://rpc.ankr.com/bsc/79933c434b129746bce3bab41e14839cdf840acbf4c1db40b2a3db882cc243c7";
-const VAULT_ADDRESS = "0x0331956b21BcAD6b0a0d4fF224acfF7EAF7D21f8";
+const VAULT_ADDRESS = "0x19Eb339235B4966FAEeAE36Fb2e1409A6B1AA7c4";
 const VAULT_ABI = [
   "function buybackOrderStatus(uint256 orderId) view returns (address user,uint16 status,uint256 bnbAmount,uint256 tokenAmount,uint256 boughtAt,uint256 claimedAmount,uint256 claimableAmount)"
 ];
