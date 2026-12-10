@@ -47,6 +47,16 @@ const VAULT_ABI = [
   "function worldPoolTokenStatus(address,uint256,uint256) view returns (uint256 unallocated,uint256 outstanding,uint256 totalLiabilities,bool settled,uint256 eligibleCount,uint256 available,uint256 released,uint256 perUser,uint256 allocated,uint256 carryForward,uint256 userClaimable)"
 ];
 
+const VESTING_HISTORY = {
+  vault: "0x0331956b21BcAD6b0a0d4fF224acfF7EAF7D21f8",
+  manager: "0x7967978Fe9263dFb230544a16d29fe08FC1BaFb5",
+  firstCurrentOrder: 1794n
+};
+const VESTING_HISTORY_ABI = [
+  "function buybackOrderStatus(uint256) view returns (address user,uint16 status,uint256 bnbAmount,uint256 tokenAmount,uint256 boughtAt,uint256 claimedAmount,uint256 claimableAmount)",
+  "function claimVestedTokens(uint256) returns (uint256)"
+];
+
 const SETTLEMENT_POOL_ABI = [
   "function nextEpochToSettle() view returns (uint256)",
   "function nextTokenEpochToSettle() view returns (uint256)"
@@ -723,6 +733,13 @@ const NAV_TRANSLATIONS = {
   "rewards.lock.connect": { zh: "连接钱包后读取链上锁仓批次。", en: "Connect your wallet to load on-chain vesting batches." },
   "rewards.lock.toolbar": { zh: "我的批次 · 可领取金额以链上实时状态为准。", en: "My batches · Claimable amounts reflect live on-chain status." },
   "rewards.lock.refresh": { zh: "刷新订单", en: "Refresh Orders" },
+  "rewards.lock.history": { zh: "过往锁仓", en: "Past Vesting" },
+  "rewards.lock.historyNote": { zh: "过往批次单独领取。锁仓期间不可领取，已释放的代币可按订单领取。", en: "Past batches are claimed separately. Once tokens are released, claim them by order." },
+  "rewards.lock.historyClaim": { zh: "领取此批次", en: "Claim This Batch" },
+  "rewards.lock.historyWaiting": { zh: "交易已提交，正在等待链上确认…", en: "Transaction submitted. Waiting for confirmation…" },
+  "rewards.lock.historyCheckTx": { zh: "暂未确认交易结果，请先在钱包核对交易记录，不要重复领取。", en: "Confirmation is unavailable. Check the transaction in your wallet before retrying." },
+  "rewards.lock.historyBought": { zh: "已回购", en: "Bought" },
+  "rewards.lock.historyClaimable": { zh: "当前可领取", en: "Currently claimable" },
   "rewards.lock.scanReady": { zh: "准备读取链上订单索引…", en: "Preparing to load the on-chain order index…" },
   "rewards.lock.scanLoading": { zh: "正在读取我的批次…", en: "Loading my batches…" },
   "rewards.lock.scanSummary": { zh: "共 {total} 笔 · 第 {page} / {pages} 页", en: "{total} orders · Page {page} of {pages}" },
@@ -808,6 +825,10 @@ $$('[data-i18n]').forEach((element) => {
     else if (!chainData) text("#reward-records", NAV_TRANSLATIONS["rewards.records.connect"][currentLanguage]);
   }
   applyFounderDialogLanguage();
+  if ($("#app-dialog")?.open && $("#vesting-history")) {
+    text("#dialog-title", NAV_TRANSLATIONS["rewards.lock.history"][currentLanguage]);
+    updateLockVestingCountdowns();
+  }
   if (activeHelpDialog === "explore") showExploreRulesDialog();
   if (activeHelpDialog === "gameplay") showGameplayGuideDialog();
   if (activeHelpDialog === "allocation") showAllocationDialog();
@@ -2275,13 +2296,241 @@ function renderLockRewards() {
   const t = (key) => NAV_TRANSLATIONS[key][currentLanguage];
   container.innerHTML = `<div class="lock-scan-toolbar">
       <p class="dialog-text">${t("rewards.lock.toolbar")}</p>
-      <div class="lock-scan-buttons"><button class="button button-ghost" type="button" data-action="lock-refresh">${t("rewards.lock.refresh")}</button></div>
+      <div class="lock-scan-buttons"><button class="button button-ghost" type="button" data-action="lock-refresh">${t("rewards.lock.refresh")}</button><button class="button button-ghost" type="button" data-action="lock-history" data-i18n="rewards.lock.history">${t("rewards.lock.history")}</button></div>
     </div>
     <div id="lock-buyback-progress" class="lock-buyback-progress"></div>
     <small id="lock-scan-status" class="lock-scan-status">${t("rewards.lock.scanReady")}</small>
     <div id="lock-batch-list"></div>
     <div class="lock-pagination"><button class="button button-ghost" type="button" data-action="lock-page-prev" disabled>${t("rewards.lock.previous")}</button><span id="lock-page-label">${t("rewards.lock.pageLoading")}</span><button class="button button-ghost" type="button" data-action="lock-page-next" disabled>${t("rewards.lock.earlier")}</button></div>`;
   loadLockOrderPage();
+}
+
+function showVestingHistory() {
+  if (!account || !chainData) return;
+  const dialog = $("#app-dialog");
+  const content = $("#dialog-content");
+  if (!dialog || !content) return;
+  const wallet = account;
+  const { tokenDecimals, tokenSymbol } = chainData;
+  const t = (key) => NAV_TRANSLATIONS[key][currentLanguage];
+  const ui = (tag, key, values) => {
+    const node = document.createElement(tag);
+    if (values) {
+      node.dataset.runtimeI18n = key;
+      node.dataset.runtimeValues = JSON.stringify(values);
+    } else {
+      node.dataset.i18n = key;
+    }
+    node.textContent = values ? runtimeTranslation(key, values) : t(key);
+    return node;
+  };
+  const button = (key, click) => {
+    const node = ui("button", key);
+    node.type = "button";
+    node.className = "button button-ghost";
+    node.addEventListener("click", click);
+    return node;
+  };
+
+  text("#dialog-title", t("rewards.lock.history"));
+  const panel = document.createElement("section");
+  panel.id = "vesting-history";
+  const note = ui("p", "rewards.lock.historyNote");
+  note.className = "dialog-text";
+  const controls = document.createElement("div");
+  controls.className = "lock-scan-buttons";
+  const list = document.createElement("div");
+  list.className = "vesting-history-list";
+  list.setAttribute("aria-live", "polite");
+  const feedback = document.createElement("p");
+  feedback.className = "vesting-history-feedback";
+  feedback.setAttribute("role", "status");
+  const pagination = document.createElement("div");
+  pagination.className = "lock-pagination";
+  controls.append(button("rewards.lock.refresh", () => void load(page)));
+  panel.append(note, controls, feedback, list, pagination);
+  content.replaceChildren(panel);
+  if (!dialog.open) dialog.showModal();
+
+  const manager = new ethers.Contract(VESTING_HISTORY.manager, [
+    "function userOrderPage(address,uint256,uint256) view returns (uint256 total,uint256[] orderIds)"
+  ], readProvider);
+  const vault = new ethers.Contract(VESTING_HISTORY.vault, VESTING_HISTORY_ABI, readProvider);
+  const isCurrent = () => dialog.open && panel.isConnected && account === wallet;
+  const token = (value) => formatToken(value, tokenDecimals, tokenSymbol);
+  let page = 0n;
+  let loading = false;
+  let claimPending = false;
+  let confirmationUnknown = false;
+
+  const report = (key, values) => feedback.replaceChildren(ui("span", key, values));
+
+  async function claim(id) {
+    if (!isCurrent() || loading || claimPending || confirmationUnknown || lockClaimInProgress) return;
+    if (id <= 0n || id >= VESTING_HISTORY.firstCurrentOrder) return;
+    claimPending = lockClaimInProgress = true;
+    const claimButtons = [...list.querySelectorAll("button:not(:disabled)")];
+    claimButtons.forEach((item) => { item.disabled = true; });
+    let submitted = false;
+    let refresh = false;
+    try {
+      const walletProvider = provider;
+      if (!walletProvider) throw new Error("wallet_required");
+      if ((await walletProvider.getNetwork()).chainId !== CONFIG.chainId) {
+        report("claim.shared.wrongNetwork");
+        return;
+      }
+      const signer = await walletProvider.getSigner();
+      if (!isCurrent() || provider !== walletProvider ||
+          (await signer.getAddress()).toLowerCase() !== wallet.toLowerCase()) {
+        report("claim.shared.accountChanged");
+        return;
+      }
+      const writer = vault.connect(signer);
+      const status = await writer.buybackOrderStatus(id);
+      if (status.user.toLowerCase() !== wallet.toLowerCase() || status.claimableAmount === 0n) {
+        report("rewards.lock.claimInvalid");
+        refresh = true;
+        return;
+      }
+      if (!isCurrent() || provider !== walletProvider) return;
+      report("rewards.lock.claimPrompt", { id: String(id), amount: token(status.claimableAmount) });
+      const tx = await writer.claimVestedTokens(id);
+      submitted = true;
+      report("rewards.lock.historyWaiting");
+      const receipt = await tx.wait();
+      if (receipt?.status !== 1) {
+        if (receipt?.status === 0) report("rewards.lock.claimFailed");
+        else {
+          confirmationUnknown = true;
+          report("rewards.lock.historyCheckTx");
+        }
+        return;
+      }
+      report("rewards.lock.claimSuccess", { id: String(id) });
+      refresh = true;
+    } catch (error) {
+      if (submitted && error?.receipt?.status !== 0) {
+        confirmationUnknown = true;
+        report("rewards.lock.historyCheckTx");
+      } else {
+        report(error?.code === 4001 || error?.code === "ACTION_REJECTED"
+          ? "rewards.lock.claimCancelled" : "rewards.lock.claimFailed");
+      }
+    } finally {
+      claimPending = lockClaimInProgress = false;
+      if (refresh && isCurrent()) await load(page);
+      else if (!confirmationUnknown) claimButtons.forEach((item) => { item.disabled = false; });
+    }
+  }
+
+  async function load(requestedPage) {
+    if (loading || claimPending || !isCurrent()) return;
+    loading = true;
+    controls.firstElementChild.disabled = true;
+    pagination.replaceChildren();
+    list.replaceChildren(ui("p", "rewards.lock.pageLoading"));
+    try {
+      const { total } = await manager.userOrderPage(wallet, 0, 1);
+      // Wallet order IDs are ascending; exclude IDs beyond the migration boundary.
+      let count = total;
+      if (count > 0n) {
+        const { orderIds } = await manager.userOrderPage(wallet, count - 1n, 1);
+        if (orderIds[0] >= VESTING_HISTORY.firstCurrentOrder) {
+          let low = 0n;
+          while (low < count) {
+            const mid = (low + count) / 2n;
+            const result = await manager.userOrderPage(wallet, mid, 1);
+            if (result.orderIds[0] < VESTING_HISTORY.firstCurrentOrder) low = mid + 1n;
+            else count = mid;
+          }
+        }
+      }
+      if (!isCurrent()) return;
+      if (count === 0n) {
+        page = 0n;
+        list.replaceChildren(ui("p", "rewards.lock.empty"));
+        return;
+      }
+      const size = BigInt(LOCK_PAGE_SIZE);
+      const pages = (count + size - 1n) / size;
+      page = requestedPage < pages ? requestedPage : pages - 1n;
+      const end = count - page * size;
+      const length = end < size ? end : size;
+      const { orderIds } = await manager.userOrderPage(wallet, end - length, length);
+      const rows = await Promise.all([...orderIds].reverse().map(async (id) => {
+        if (id >= VESTING_HISTORY.firstCurrentOrder) return null;
+        try {
+          const status = await vault.buybackOrderStatus(id);
+          return status.user.toLowerCase() === wallet.toLowerCase() ? { id, status } : null;
+        } catch {
+          return { id };
+        }
+      }));
+      if (!isCurrent()) return;
+      list.replaceChildren();
+      for (const row of rows.filter(Boolean)) {
+        const record = document.createElement("div");
+        record.className = "vesting-history-card";
+        const title = ui("span", "rewards.lock.orderTitle", { id: String(row.id) });
+        title.className = "vesting-history-title";
+        record.append(title);
+        if (!row.status) {
+          record.append(ui("small", "rewards.lock.readFailed"));
+        } else {
+          const status = row.status;
+          const details = document.createElement("div");
+          details.className = "vesting-history-amounts";
+          for (const [key, value, highlight] of [
+            ["rewards.lock.historyBought", status.tokenAmount],
+            ["rewards.lock.claimed", status.claimedAmount],
+            ["rewards.lock.historyClaimable", status.claimableAmount, true]
+          ]) {
+            const field = document.createElement("div");
+            if (highlight) field.className = "vesting-history-claimable";
+            const quantity = document.createElement("strong");
+            quantity.textContent = token(value);
+            field.append(ui("small", key), quantity);
+            details.append(field);
+          }
+          const actions = document.createElement("div");
+          actions.className = "vesting-history-actions";
+          const boughtAt = Number(status.boughtAt);
+          if (Number(status.status) === 2 && boughtAt > 0) {
+            const countdown = document.createElement("small");
+            countdown.dataset.lockReleaseStart = String(boughtAt + LOCK_DURATION_SECONDS + 1);
+            countdown.dataset.lockReleaseEnd = String(boughtAt + LOCK_DURATION_SECONDS + RELEASE_DURATION_SECONDS);
+            actions.append(countdown);
+          } else {
+            actions.append(ui("small", "rewards.lock.awaitBuyback"));
+          }
+          const claimButton = button(status.claimableAmount > 0n ? "rewards.lock.historyClaim" : "rewards.lock.notClaimable",
+            () => void claim(row.id));
+          claimButton.className = "button button-gold";
+          claimButton.disabled = status.claimableAmount === 0n || confirmationUnknown;
+          actions.append(claimButton);
+          record.append(details, actions);
+        }
+        list.append(record);
+      }
+      if (!list.children.length) list.append(ui("p", "rewards.lock.emptyPage"));
+      const prev = button("rewards.lock.previous", () => void load(page - 1n));
+      const next = button("rewards.lock.earlier", () => void load(page + 1n));
+      prev.disabled = page === 0n;
+      next.disabled = page + 1n >= pages;
+      pagination.append(prev, ui("span", "rewards.lock.pageLabel", {
+        page: String(page + 1n), pages: String(pages), total: String(count)
+      }), next);
+      updateLockVestingCountdowns();
+    } catch {
+      if (isCurrent()) list.replaceChildren(ui("p", "rewards.lock.queryFailed"));
+    } finally {
+      loading = false;
+      controls.firstElementChild.disabled = false;
+    }
+  }
+
+  void load(0n);
 }
 
 function renderLockRewardsLanguage() {
@@ -4095,6 +4344,11 @@ function bindUI() {
       return;
     }
 
+    if (button.dataset.action === "lock-history") {
+      showVestingHistory();
+      return;
+    }
+
     if (button.dataset.action === "lock-page-prev") {
       if (!lockLoadInProgress) {
         lockPage = Math.max(0, lockPage - 1);
@@ -4728,6 +4982,7 @@ function onAccountsChanged(accounts) {
   clearTimeout(manualRefreshTimer);
   manualRefreshTimer = null;
   manualRefreshCooldownUntil = 0;
+  if ($("#vesting-history")) $("#app-dialog")?.close();
   account = accounts[0] || "";
   if (!account) {
     resetForDisconnectedWallet();
