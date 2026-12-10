@@ -548,6 +548,7 @@ const NAV_TRANSLATIONS = {
   "rewards.action.invite": { zh: "我的邀请", en: "My Invitations" },
   "rewards.summary.claimableBnb": { zh: "可领取 BNB", en: "Claimable BNB" },
   "rewards.summary.bnbNote": { zh: "直推、矩阵、团队及最近结束礼池周期；联创奖励按北京时间日期单独查询，不计入此合计", en: "Direct, matrix, team, and latest completed pool rewards. Founder rewards are queried separately by Beijing calendar day and are excluded from this total." },
+  "rewards.history.title": { zh: "过往奖励", en: "Past Rewards" },
   "rewards.summary.claimableToken": { zh: "可领取项目代币", en: "Claimable Project Tokens" },
   "rewards.summary.tokenNote": { zh: "全球分红与最近结束礼池周期；不含更早未领取周期及独立锁仓批次", en: "Global dividends and the latest completed pool period. Earlier unclaimed periods and separate vesting batches are excluded." },
   "claim.direct.title": { zh: "领取直推与矩阵奖励", en: "Claim Direct & Matrix Rewards" },
@@ -2303,6 +2304,195 @@ function renderLockRewards() {
     <div id="lock-batch-list"></div>
     <div class="lock-pagination"><button class="button button-ghost" type="button" data-action="lock-page-prev" disabled>${t("rewards.lock.previous")}</button><span id="lock-page-label">${t("rewards.lock.pageLoading")}</span><button class="button button-ghost" type="button" data-action="lock-page-next" disabled>${t("rewards.lock.earlier")}</button></div>`;
   loadLockOrderPage();
+}
+
+let pastRewardClaimPending = false;
+const pastRewardUnconfirmedWallets = new Set();
+
+function formatPastRewardAmount(amount, decimals, places, unit) {
+  const scale = 10n ** BigInt(decimals);
+  const factor = 10n ** BigInt(places);
+  const render = (value) => `${value / factor}.${String(value % factor).padStart(places, "0")} ${unit}`;
+  const scaled = amount * factor;
+  if (amount > 0n && scaled < scale) return `< ${render(1n)}`;
+  return render((scaled + scale / 2n) / scale);
+}
+
+async function showPastRewards() {
+  const dialog = $("#app-dialog");
+  const content = $("#dialog-content");
+  if (!dialog || !content) return;
+  const wallet = account;
+  const walletKey = wallet.toLowerCase();
+  const en = currentLanguage === "en";
+  const tr = (zh, english) => en ? english : zh;
+  text("#dialog-title", tr("过往奖励", "Past Rewards"));
+  const panel = document.createElement("section");
+  panel.id = "past-rewards";
+  const info = document.createElement("p");
+  info.className = "dialog-text";
+  const status = document.createElement("p");
+  status.setAttribute("role", "status");
+  const list = document.createElement("div");
+  panel.append(info, status, list);
+  content.replaceChildren(panel);
+  if (!dialog.open) dialog.showModal();
+  if (!wallet || !provider) {
+    info.textContent = tr("连接原钱包后即可查询并领取过往奖励。", "Connect the original wallet to view and claim past rewards.");
+    return;
+  }
+  info.textContent = tr("这里只显示过往可领余额，不计入当前奖励。领取须由本人钱包确认，Gas 另计。",
+    "Only past claimable balances are shown here. Claims require wallet confirmation and gas.");
+  const current = () => dialog.open && panel.isConnected && wallet === account;
+  const vault = new ethers.Contract(VESTING_HISTORY.vault, [
+    ...VAULT_ABI,
+    "function pendingWorldPrize(address,uint256,uint256) view returns(uint256)",
+    "function pendingWorldPrizeToken(address,uint256,uint256) view returns(uint256)",
+    "function claimFailedGlobalDividendRefund() returns(uint256)"
+  ], readProvider);
+  const bundle = {
+    rewards: new ethers.Contract("0xD02852F9925F3a95Bf82E2D942728185f99eca15", [
+      ...SETTLEMENT_REWARDS_ABI, "function claimableFounder(address,uint256) view returns(uint256)"
+    ], readProvider),
+    pool: new ethers.Contract("0x647Ef00485602A559cC95c578a2Bd82c7021Fa38", SETTLEMENT_POOL_ABI, readProvider),
+    buyback: new ethers.Contract("0x228Bd9F08ADB96615767C0030eD02Ea997342a48", [
+      "function failedGlobalDividendRefundBNB(address) view returns(uint256)"
+    ], readProvider),
+    token: new ethers.Contract(CONFIG.token, ["function decimals() view returns(uint8)"], readProvider)
+  };
+  const multicall = new ethers.Contract("0xcA11bde05977b3631167028862bE2a173976CA11", [
+    "function aggregate3((address target,bool allowFailure,bytes callData)[]) payable returns((bool success,bytes returnData)[])"
+  ], readProvider);
+  async function read(calls, blockTag) {
+    const values = [];
+    for (let i = 0; i < calls.length; i += 100) {
+      const chunk = calls.slice(i, i + 100);
+      const results = await multicall.aggregate3.staticCall(chunk.map(([contract, method, ...args]) =>
+        [contract.target, false, contract.interface.encodeFunctionData(method, args)]), { blockTag });
+      values.push(...results.map((result, j) => {
+        const [contract, method] = chunk[j];
+        return contract.interface.decodeFunctionResult(method, result.returnData);
+      }));
+    }
+    return values;
+  }
+
+  async function load(message = "") {
+    status.textContent = tr("正在查询过往奖励…", "Loading past rewards…");
+    list.replaceChildren();
+    try {
+      const block = await readProvider.getBlock("latest");
+      if (!block) throw new Error("missing block");
+      const [[bnbEpoch], [tokenEpoch], [founderDay], [decimals]] = await read([
+        [bundle.pool, "nextEpochToSettle"], [bundle.pool, "nextTokenEpochToSettle"],
+        [bundle.rewards, "nextFounderDayToSettle"], [bundle.token, "decimals"]
+      ], block.number);
+      const items = [
+        [tr("直推与公排", "Direct & Matrix"), "claimDirectAndMatrixRewards", [], [vault, "rewardBalances", wallet]],
+        [tr("团队奖励", "Team Rewards"), "claimTeamRewards", [], [vault, "teamRewardBalance", wallet]],
+        [tr("羊群分红", "Sheep Herd Dividend"), "claimGlobalDividend", [], [vault, "globalDividendBalance", wallet], true],
+        [tr("羊群退款", "Dividend Refund"), "claimFailedGlobalDividendRefund", [],
+          [bundle.buyback, "failedGlobalDividendRefundBNB", wallet]]
+      ];
+      for (let day = 20796n; day < founderDay; day++) {
+        const date = new Date(Number(day) * 86400000).toISOString().slice(0, 10);
+        items.push([tr(`联创奖励 · ${date}`, `Founder Reward · ${date}`), "claimFounderReward", [day],
+          [bundle.rewards, "claimableFounder", wallet, day]]);
+      }
+      for (const [end, isToken] of [[bnbEpoch, false], [tokenEpoch, true]]) {
+        for (let epoch = 41593n; epoch <= end; epoch++) {
+          for (const id of [5, 6, 7]) {
+            items.push([tr(`三羊礼池 LV${id} · ${epoch} 期`, `Gift Pool LV${id} · Period ${epoch}`),
+              isToken ? "claimWorldPrizeToken" : "claimWorldPrize", [id, epoch],
+              [vault, isToken ? "pendingWorldPrizeToken" : "pendingWorldPrize", wallet, id, epoch], isToken]);
+          }
+        }
+      }
+      const values = await read(items.map(item => item[3]), block.number);
+      if (!current()) return;
+      for (const [i, [label, method, args, , isToken]] of items.entries()) {
+        const amount = values[i].reduce((total, value) => total + value, 0n);
+        if (amount === 0n) continue;
+        const units = (n) => isToken
+          ? formatPastRewardAmount(n, decimals, 2, "羊礼")
+          : formatPastRewardAmount(n, 18, 4, "BNB");
+        const row = document.createElement("div");
+        row.className = "reward-record";
+        const title = document.createElement("span");
+        title.className = "dialog-text";
+        title.textContent = label;
+        if (i === 0) {
+          const [direct, matrix] = values[i];
+          title.append(document.createElement("br"),
+            tr(`直推 ${units(direct)} · 公排 ${units(matrix)}`, `Direct ${units(direct)} · Matrix ${units(matrix)}`));
+        }
+        const right = document.createElement("div");
+        right.className = "record-amount";
+        const claim = document.createElement("button");
+        claim.type = "button";
+        claim.className = "button button-gold record-claim-button";
+        claim.textContent = tr("领取", "Claim");
+        claim.disabled = pastRewardClaimPending || pastRewardUnconfirmedWallets.has(walletKey);
+        claim.addEventListener("click", () => void claimReward(method, args));
+        right.append(units(amount), claim);
+        row.append(title, right);
+        list.append(row);
+      }
+      status.textContent = pastRewardUnconfirmedWallets.has(walletKey)
+        ? tr("请先在钱包核对上笔交易，确认后刷新页面。", "Check your last transaction in your wallet before refreshing.")
+        : message || (list.children.length
+        ? tr(`查询区块：${block.number}`, `Snapshot block: ${block.number}`)
+        : tr("这个钱包暂无可领取的过往奖励。", "No past rewards are claimable for this wallet."));
+    } catch {
+      if (current()) status.textContent = tr("查询失败，请关闭后重试。", "Could not load rewards. Close and retry.");
+    }
+  }
+
+  async function claimReward(method, args) {
+    if (!current() || pastRewardClaimPending || pastRewardUnconfirmedWallets.has(walletKey)) return;
+    pastRewardClaimPending = true;
+    const buttons = [...list.querySelectorAll("button")];
+    buttons.forEach(button => { button.disabled = true; });
+    let sending = false;
+    let uncertain = false;
+    let success = false;
+    try {
+      const walletProvider = provider;
+      if ((await walletProvider.getNetwork()).chainId !== CONFIG.chainId) {
+        status.textContent = tr("请切换到 BSC 主网。", "Switch to BSC mainnet.");
+        return;
+      }
+      const signer = await walletProvider.getSigner();
+      if ((await signer.getAddress()).toLowerCase() !== wallet.toLowerCase()) {
+        status.textContent = tr("钱包已切换，请重新打开。", "Account changed. Reopen to continue.");
+        return;
+      }
+      const claim = vault.connect(signer)[method];
+      if (await claim.staticCall(...args) === 0n) throw new Error("nothing to claim");
+      if (!current() || provider !== walletProvider) return;
+      status.textContent = tr("请在钱包确认领取。", "Confirm the claim in your wallet.");
+      sending = true;
+      const tx = await claim(...args);
+      status.textContent = tr(`已提交，等待确认：${tx.hash}`, `Submitted. Waiting for confirmation: ${tx.hash}`);
+      const receipt = await tx.wait();
+      if (receipt?.status !== 1) throw Object.assign(new Error("claim not confirmed"), { receipt });
+      success = true;
+    } catch (error) {
+      const cancelled = error?.code === 4001 || error?.code === "ACTION_REJECTED";
+      uncertain = sending && !cancelled && error?.receipt?.status !== 0;
+      if (uncertain) pastRewardUnconfirmedWallets.add(walletKey);
+      status.textContent = uncertain
+        ? tr("交易结果未确认，请先在钱包核对，不要重复领取。", "Check your wallet before submitting again.")
+        : cancelled
+          ? tr("已取消领取。", "Claim cancelled.")
+          : tr("未能领取，余额可能已变化，请重新查询。", "Claim failed. Reopen to check the current balance.");
+    } finally {
+      pastRewardClaimPending = false;
+      if (current() && success) await load(tr("领取成功，已刷新余额。", "Claim confirmed. Balances refreshed."));
+      else if (current() && !uncertain) buttons.forEach(button => { button.disabled = false; });
+    }
+  }
+  await load();
 }
 
 function showVestingHistory() {
@@ -4349,6 +4539,11 @@ function bindUI() {
       return;
     }
 
+    if (button.dataset.action === "reward-history") {
+      void showPastRewards();
+      return;
+    }
+
     if (button.dataset.action === "lock-page-prev") {
       if (!lockLoadInProgress) {
         lockPage = Math.max(0, lockPage - 1);
@@ -4982,7 +5177,7 @@ function onAccountsChanged(accounts) {
   clearTimeout(manualRefreshTimer);
   manualRefreshTimer = null;
   manualRefreshCooldownUntil = 0;
-  if ($("#vesting-history")) $("#app-dialog")?.close();
+  if ($("#vesting-history") || $("#past-rewards")) $("#app-dialog")?.close();
   account = accounts[0] || "";
   if (!account) {
     resetForDisconnectedWallet();
