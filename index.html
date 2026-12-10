@@ -10,7 +10,7 @@
     </title>
     <link rel="icon" href="logo.webp" type="image/webp">
     <link rel="stylesheet" href="css/style.css?v=20261210-pool-token-funding-v1">
-    <script type="module" src="js/chain-readonly-live.js?v=20261209-mainnet-v3"></script>
+    <script type="module" src="js/chain-readonly-live.js?v=20261210-orders-paused-v1"></script>
     <script type="module" src="js/lock-batch-token-details.js?v=20261209-mainnet-v2"></script>
     <script type="module" src="js/pool-token-funding.js?v=20261210-pool-token-funding-v3"></script>
   </head>
@@ -219,13 +219,14 @@
                 <span data-i18n="home.hero.line2">你的羊礼旅程，从 0.01 BNB 开始。</span>
               </p>
               <div class="hero-actions">
-                <button class="button button-gold button-lg" data-action="activate" data-i18n="home.action.activate">
-                  开启我的礼遇
+                <button class="button button-gold button-lg" id="hero-activate" data-action="activate" data-i18n="home.action.activate" disabled>
+                  暂不可开通
                 </button>
                 <button class="button button-ghost button-lg" data-action="explore-rules" data-i18n="home.action.explore">
                   探索玩法
                 </button>
               </div>
+              <p class="micro" id="order-pause-notice" data-i18n="orders.pauseNotice" role="status">系统升级期间，首次开通、等级升级和复投暂时关闭；仍可查询及按链上规则领取。</p>
             </div>
             <div class="hero-art">
               <div class="hero-orbit">
@@ -257,7 +258,7 @@
                 <strong><span id="next-level-cost">0.01</span><small> BNB</small></strong>
                 <span class="micro" data-i18n="home.levelPreview.gasNote">本档费用，另需 Gas</span>
               </div>
-              <button class="button button-gold" data-action="activate" id="next-level-button">开通 LV1</button>
+              <button class="button button-gold" data-action="activate" id="next-level-button" disabled>暂不可开通</button>
             </div>
             <div class="reinvest-progress" id="reinvest-progress" hidden aria-live="polite"></div>
             <div class="reinvest-level-row">
@@ -267,7 +268,7 @@
                 <span class="micro" data-i18n="home.reinvest.note">真实等级达到 LV7 后开放；需另行支付，不抵扣奖励</span>
                 <button class="text-btn reinvest-rules-button" type="button" data-action="reinvest-rules" data-i18n="home.reinvest.rules">查看复投规则</button>
               </div>
-              <button class="button button-ghost" data-action="reinvest" id="reinvest-button" type="button" disabled>连接钱包后查看资格</button>
+              <button class="button button-ghost" data-action="reinvest" id="reinvest-button" type="button" disabled>暂不可复投</button>
             </div>
             <p class="micro" id="upgrade-settlement-status" role="status" aria-live="polite" hidden></p>
           </div>
