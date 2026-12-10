@@ -3,7 +3,7 @@ import {
   FUNDING_CHAIN_ID, FUNDING_VAULT, FUNDING_POOL, FUNDING_TOKEN,
   TOKEN_IMPLEMENTATION, IMPLEMENTATION_SLOT, parseFundingAmount, poolEpoch,
   validateFundingContext
-} from "./pool-funding-core.mjs?v=20261210-pool-token-funding-v1";
+} from "./pool-funding-core.mjs?v=20261210-mainnet-migrated-v1";
 
 const TOKEN_ABI = [
   "function balanceOf(address) view returns (uint256)",
