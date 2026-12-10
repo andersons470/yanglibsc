@@ -7,6 +7,7 @@ const CONFIG = {
   mainnetContractsConfigured: true,
   orderPurchasesPaused: false,
   vault: "0x19Eb339235B4966FAEeAE36Fb2e1409A6B1AA7c4",
+  legacyTaxVault: "0x0331956b21BcAD6b0a0d4fF224acfF7EAF7D21f8",
   manager: "0x6f71ADA8b2a526cE0F91A5150B47FF708c521d79",
   token: "0xe8ef58e6a2259b5cc3a544b5cb4a64b5ee4d7777"
 };
@@ -282,7 +283,7 @@ const NAV_TRANSLATIONS = {
   "allocation.route.referralTeam": { zh: "直推与团队", en: "Direct & Team Rewards" },
   "allocation.route.vestingBurn": { zh: "锁仓与销毁", en: "Vesting & Burn" },
   "allocation.note": { zh: "以上为订单分配比例，各路线按不同接收对象与资格分配。", en: "These are order allocation percentages. Each route has its own recipients and eligibility rules." },
-  "tax.heading": { zh: "交易税分配", en: "Transaction Tax Allocation" },
+  "tax.heading": { zh: "旧金库交易税分配", en: "Legacy Vault Tax Allocation" },
   "tax.route.world": { zh: "世界礼池", en: "World Gift Pool" },
   "tax.route.founder": { zh: "联创奖励", en: "Founder Rewards" },
   "tax.route.buyback": { zh: "税收回购", en: "Tax Buyback" },
@@ -338,7 +339,8 @@ const NAV_TRANSLATIONS = {
   "tax.error.connectFirst": { zh: "请先连接钱包后刷新税收。", en: "Connect your wallet before refreshing tax data." },
   "tax.error.refreshFailed": { zh: "税收刷新失败，请稍后再试。", en: "Tax refresh failed. Please try again later." },
   "tax.error.noBatch": { zh: "当前没有已确认可处理的税收批次，请刷新链上数据后重试。", en: "No confirmed processable tax batch. Refresh on-chain data and try again." },
-  "tax.dialog.title": { zh: "批量分配待处理税收", en: "Process Pending Tax Batches" },
+  "tax.dialog.title": { zh: "旧金库 · 批量分配税收", en: "Legacy Vault · Process Tax Batches" },
+  "tax.legacy.notice": { zh: "仅处理旧金库税收，资金按旧合约规则分配，不会转入新金库。", en: "This panel distributes legacy vault tax under the legacy rules. Nothing is transferred to the new vault." },
   "tax.dialog.batchLimit": { zh: "本次最多处理 {count} 批；单项失败会隔离跳过，不影响其他批次。", en: "Up to {count} batches will be processed. A failed item is isolated and will not affect the others." },
   "tax.dialog.batchLine": { zh: "周期 {epoch} · {date}：{amount}", en: "Period {epoch} · {date}: {amount}" },
   "tax.dialog.total": { zh: "本次合计：{amount}", en: "Total: {amount}" },
@@ -1187,7 +1189,7 @@ function renderTaxPoolBalances(treasury) {
   const refreshButton = $(`[data-action='refresh-tax']`);
   const refreshCoolingDown = Date.now() < taxRefreshCooldownUntil;
   if (refreshButton) {
-    refreshButton.disabled = !account || taxRefreshInProgress || refreshCoolingDown;
+    refreshButton.disabled = !account || taxRefreshInProgress || taxProcessInProgress || refreshCoolingDown;
     refreshButton.textContent = taxRefreshInProgress ? t("tax.refresh.scanning") : refreshCoolingDown ? t("tax.refresh.cooldown") : t("tax.refresh.action");
   }
   if (!treasury?.readable) {
@@ -1215,7 +1217,7 @@ function renderTaxPoolBalances(treasury) {
           ? t("tax.pending.refreshToFind").replace("{amount}", pending)
           : t("tax.pending.noneFound").replace("{amount}", pending).replace("{limit}", treasury.scanLimited ? t("tax.pending.scanLimit") : ""));
   if (processButton) {
-    processButton.disabled = !hasBatch || taxProcessInProgress;
+    processButton.disabled = !hasBatch || taxRefreshInProgress || taxProcessInProgress;
     const key = taxProcessInProgress ? "tax.button.processing"
       : hasBatch ? "tax.button.process"
         : scanFailed ? "tax.button.scanFailed"
@@ -1229,7 +1231,7 @@ function renderTaxPoolBalances(treasury) {
 
 async function refreshTaxData() {
   if (!provider || !account) return notify(NAV_TRANSLATIONS["tax.error.connectFirst"][currentLanguage]);
-  if (taxRefreshInProgress || Date.now() < taxRefreshCooldownUntil) return;
+  if (taxRefreshInProgress || taxProcessInProgress || Date.now() < taxRefreshCooldownUntil) return;
 
   taxRefreshInProgress = true;
   const requestedAccount = account;
@@ -1239,7 +1241,7 @@ async function refreshTaxData() {
     if (!block) throw new Error("读取节点未返回最新区块。");
     const currentFounderDay = BigInt(Math.floor(block.timestamp / 86400));
     const currentEpoch = BigInt(Math.floor((block.timestamp + 8 * 60 * 60) / (12 * 60 * 60)));
-    const vault = new ethers.Contract(CONFIG.vault, VAULT_ABI, readProvider);
+    const vault = configuredLegacyTaxVault(readProvider);
     const [prizeAddress, rewardsAddress, pendingTax] = await Promise.all([
       vault.prizePool(), vault.rewardDistributor(), vault.totalPendingTax()
     ]);
@@ -2698,7 +2700,8 @@ function showTaxProcessDialog() {
   text("#dialog-title", t("tax.dialog.title"));
   const content = $("#dialog-content");
   if (!content) return notify(currentLanguage === "en" ? "Could not open the tax distribution dialog." : "无法打开税收分配确认窗口。");
-  content.innerHTML = `<p class="dialog-text">${t("tax.dialog.batchLimit").replace("{count}", batches.length)}</p>
+  content.innerHTML = `<p class="dialog-text">${t("tax.legacy.notice")} <code>${CONFIG.legacyTaxVault}</code></p>
+    <p class="dialog-text">${t("tax.dialog.batchLimit").replace("{count}", batches.length)}</p>
     <p class="dialog-text">${lines}<br><strong>${t("tax.dialog.total").replace("{amount}", formatBNB(total))}</strong></p>
     <p class="dialog-text">${t("tax.dialog.split")}</p>
     <p class="dialog-text" id="tax-process-status" role="status">${t("tax.dialog.preflight")}</p>
@@ -2708,7 +2711,7 @@ function showTaxProcessDialog() {
 }
 
 async function processPendingTaxRevenue() {
-  if (taxProcessInProgress) return;
+  if (taxProcessInProgress || taxRefreshInProgress) return;
   const batches = chainData?.treasury?.processableTaxBatches || [];
   if (!batches.length) return notify("当前没有可处理税收，请刷新后重试。");
   taxProcessInProgress = true;
@@ -2728,14 +2731,14 @@ async function processPendingTaxRevenue() {
     if (network.chainId !== CONFIG.chainId) throw new Error("请在钱包中手动切换到 BSC 主网。");
     const signer = await provider.getSigner();
     if ((await signer.getAddress()).toLowerCase() !== account.toLowerCase()) throw new Error("钱包账户已变化，请重新连接。");
-    const vault = configuredVault(signer);
+    const vault = configuredLegacyTaxVault(signer);
     const batchLimit = Number(await vault.MAX_TAX_REVENUE_BATCH_SIZE());
     const selected = batches.slice(0, batchLimit);
     const currentAmounts = await Promise.all(selected.map((batch) =>
       vault.pendingTaxByFounderDay(batch.epoch, batch.day)
     ));
     if (currentAmounts.some((amount, index) => amount === 0n || amount !== selected[index].amount)) {
-      await refreshChainData();
+      await refreshLegacyTaxAfterChange();
       throw new Error("部分税收批次金额已变化，数据已刷新，请重新确认。");
     }
 
@@ -2748,7 +2751,7 @@ async function processPendingTaxRevenue() {
       preview = await vault.processTaxRevenueBatch.staticCall(epochs, founderDays);
     } catch (preflightError) {
       const detail = taxProcessErrorMessage(preflightError);
-      await refreshChainData();
+      await refreshLegacyTaxAfterChange();
       throw new Error(`链上预检未通过：${detail}。尚未打开钱包，也未发送交易。`);
     }
     const expectedProcessed = BigInt(preview.processedCount ?? preview[0]);
@@ -2787,7 +2790,7 @@ async function processPendingTaxRevenue() {
     text("#tax-process-status", resultMessage);
     $("#app-dialog")?.close();
     notify(resultMessage);
-    await refreshChainData();
+    await refreshLegacyTaxAfterChange();
   } catch (error) {
     const message = error?.code === 4001 || error?.code === "ACTION_REJECTED"
       ? "你已在钱包中取消本次分配。"
@@ -2801,6 +2804,12 @@ async function processPendingTaxRevenue() {
     setLoading(false, "确认分配");
     if (chainData) renderChainData();
   }
+}
+
+async function refreshLegacyTaxAfterChange() {
+  if (chainData?.treasury) chainData.treasury = { readable: false };
+  pageDataCache.clear();
+  await refreshChainData();
 }
 
 function showWorldPoolBNBBatchDialog() {
@@ -4359,6 +4368,10 @@ function configuredVault(signer) {
   return new ethers.Contract(CONFIG.vault, VAULT_ABI, signer);
 }
 
+function configuredLegacyTaxVault(runner) {
+  return new ethers.Contract(CONFIG.legacyTaxVault, VAULT_ABI, runner);
+}
+
 async function connectWallet() {
   if (!window.ethereum) {
     notify(NAV_TRANSLATIONS["global.wallet.noProvider"][currentLanguage]);
@@ -4641,7 +4654,7 @@ async function refreshChainData(force = true) {
     const settlement = { readable: false };
     let treasury = { readable: false };
     try {
-      const pendingTax = await vault.totalPendingTax();
+      const pendingTax = await configuredLegacyTaxVault(readProvider).totalPendingTax();
       const previousTreasury = chainData?.treasury;
       treasury = {
         readable: true, pendingTax,
