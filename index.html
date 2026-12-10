@@ -10,9 +10,8 @@
     </title>
     <link rel="icon" href="logo.webp" type="image/webp">
     <link rel="stylesheet" href="css/style.css?v=20261210-pool-token-funding-v1">
-    <script type="module" src="js/chain-readonly-live.js?v=20261210-orders-paused-v1"></script>
-    <script type="module" src="js/lock-batch-token-details.js?v=20261209-mainnet-v2"></script>
-    <script type="module" src="js/pool-token-funding.js?v=20261210-pool-token-funding-v3"></script>
+    <script type="module" src="js/chain-readonly-live.js?v=20261210-mainnet-migrated-v1"></script>
+    <script type="module" src="js/lock-batch-token-details.js?v=20261210-mainnet-migrated-v1"></script>
   </head>
   <body>
     <svg class="icon-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -220,13 +219,13 @@
               </p>
               <div class="hero-actions">
                 <button class="button button-gold button-lg" id="hero-activate" data-action="activate" data-i18n="home.action.activate" disabled>
-                  暂不可开通
+                  立即开通
                 </button>
                 <button class="button button-ghost button-lg" data-action="explore-rules" data-i18n="home.action.explore">
                   探索玩法
                 </button>
               </div>
-              <p class="micro" id="order-pause-notice" data-i18n="orders.pauseNotice" role="status">系统升级期间，首次开通、等级升级和复投暂时关闭；仍可查询及按链上规则领取。</p>
+              <p class="micro" id="order-pause-notice" data-i18n="orders.pauseNotice" role="status" hidden>系统升级期间，首次开通、等级升级和复投暂时关闭；仍可查询及按链上规则领取。</p>
             </div>
             <div class="hero-art">
               <div class="hero-orbit">
@@ -258,7 +257,7 @@
                 <strong><span id="next-level-cost">0.01</span><small> BNB</small></strong>
                 <span class="micro" data-i18n="home.levelPreview.gasNote">本档费用，另需 Gas</span>
               </div>
-              <button class="button button-gold" data-action="activate" id="next-level-button" disabled>暂不可开通</button>
+              <button class="button button-gold" data-action="activate" id="next-level-button" disabled>连接钱包后开通</button>
             </div>
             <div class="reinvest-progress" id="reinvest-progress" hidden aria-live="polite"></div>
             <div class="reinvest-level-row">
@@ -268,7 +267,7 @@
                 <span class="micro" data-i18n="home.reinvest.note">真实等级达到 LV7 后开放；需另行支付，不抵扣奖励</span>
                 <button class="text-btn reinvest-rules-button" type="button" data-action="reinvest-rules" data-i18n="home.reinvest.rules">查看复投规则</button>
               </div>
-              <button class="button button-ghost" data-action="reinvest" id="reinvest-button" type="button" disabled>暂不可复投</button>
+              <button class="button button-ghost" data-action="reinvest" id="reinvest-button" type="button" disabled>连接钱包后读取</button>
             </div>
             <p class="micro" id="upgrade-settlement-status" role="status" aria-live="polite" hidden></p>
           </div>
@@ -914,7 +913,7 @@
         <span data-i18n="footer.network">
           BSC 主网 · 链上交易由钱包确认
         </span>
-        <a class="text-btn" href="https://bscscan.com/address/0x0331956b21BcAD6b0a0d4fF224acfF7EAF7D21f8" target="_blank" rel="noopener" data-i18n="footer.vault">查看业务金库 ↗</a>
+        <a class="text-btn" href="https://bscscan.com/address/0x19Eb339235B4966FAEeAE36Fb2e1409A6B1AA7c4" target="_blank" rel="noopener" data-i18n="footer.vault">查看业务金库 ↗</a>
       </footer>
     </div>
     <nav class="bottom-nav" aria-label="手机导航">
