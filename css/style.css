@@ -5734,6 +5734,33 @@ dialog { color:#e7eef8; background:linear-gradient(145deg,#0b1d38,#061329 72%,#0
 .pool-funding-status { margin:10px 0; color:#b9cee0; font-size:12px; line-height:1.6; overflow-wrap:anywhere; }
 .pool-funding-link { display:inline-block; margin-bottom:8px; color:#ffe49a; font-size:12px; }
 .pool-funding-actions { margin-top:14px; }
+
+#vesting-history .vesting-history-list { display:grid; gap:10px; margin-top:12px; }
+#vesting-history .vesting-history-card {
+  display:grid; gap:12px; padding:14px; border:1px solid #315575;
+  border-radius:10px; background:#10243b;
+}
+#vesting-history .vesting-history-title { color:#f2f4f7; font-size:14px; font-weight:700; }
+#vesting-history .vesting-history-amounts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+#vesting-history .vesting-history-amounts > div { display:grid; gap:4px; min-width:0; }
+#vesting-history .vesting-history-amounts small { font-size:12px; }
+#vesting-history .vesting-history-amounts strong {
+  color:#f2f4f7; font-size:14px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere;
+}
+#vesting-history .vesting-history-claimable strong { color:#ffe49a; font-size:16px; }
+#vesting-history .vesting-history-actions {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;
+  border-top:1px solid #315575; padding-top:10px;
+}
+#vesting-history .vesting-history-actions .button { min-height:36px; padding:6px 12px; }
+#vesting-history .vesting-history-feedback { margin:10px 0 0; color:#ffe49a; }
+#vesting-history .vesting-history-feedback:empty { display:none; }
+#vesting-history .lock-pagination { flex-wrap:wrap; margin-top:12px; }
+@media(max-width:480px) {
+  #vesting-history .vesting-history-amounts { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #vesting-history .vesting-history-claimable { grid-column:1 / -1; }
+}
+
 @media(max-width:620px) {
   .pool-source-actions { align-items:stretch; }
   .pool-source-actions .button { width:100%; }
