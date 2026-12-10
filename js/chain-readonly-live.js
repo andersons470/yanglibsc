@@ -283,7 +283,7 @@ const NAV_TRANSLATIONS = {
   "allocation.route.referralTeam": { zh: "直推与团队", en: "Direct & Team Rewards" },
   "allocation.route.vestingBurn": { zh: "锁仓与销毁", en: "Vesting & Burn" },
   "allocation.note": { zh: "以上为订单分配比例，各路线按不同接收对象与资格分配。", en: "These are order allocation percentages. Each route has its own recipients and eligibility rules." },
-  "tax.heading": { zh: "旧金库交易税分配", en: "Legacy Vault Tax Allocation" },
+  "tax.heading": { zh: "交易税分配", en: "Transaction Tax Allocation" },
   "tax.route.world": { zh: "世界礼池", en: "World Gift Pool" },
   "tax.route.founder": { zh: "联创奖励", en: "Founder Rewards" },
   "tax.route.buyback": { zh: "税收回购", en: "Tax Buyback" },
@@ -339,8 +339,8 @@ const NAV_TRANSLATIONS = {
   "tax.error.connectFirst": { zh: "请先连接钱包后刷新税收。", en: "Connect your wallet before refreshing tax data." },
   "tax.error.refreshFailed": { zh: "税收刷新失败，请稍后再试。", en: "Tax refresh failed. Please try again later." },
   "tax.error.noBatch": { zh: "当前没有已确认可处理的税收批次，请刷新链上数据后重试。", en: "No confirmed processable tax batch. Refresh on-chain data and try again." },
-  "tax.dialog.title": { zh: "旧金库 · 批量分配税收", en: "Legacy Vault · Process Tax Batches" },
-  "tax.legacy.notice": { zh: "仅处理旧金库税收，资金按旧合约规则分配，不会转入新金库。", en: "This panel distributes legacy vault tax under the legacy rules. Nothing is transferred to the new vault." },
+  "tax.dialog.title": { zh: "批量分配税收", en: "Process Tax Batches" },
+  "tax.dialog.target": { zh: "分配合约：", en: "Distribution contract: " },
   "tax.dialog.batchLimit": { zh: "本次最多处理 {count} 批；单项失败会隔离跳过，不影响其他批次。", en: "Up to {count} batches will be processed. A failed item is isolated and will not affect the others." },
   "tax.dialog.batchLine": { zh: "周期 {epoch} · {date}：{amount}", en: "Period {epoch} · {date}: {amount}" },
   "tax.dialog.total": { zh: "本次合计：{amount}", en: "Total: {amount}" },
@@ -2700,7 +2700,7 @@ function showTaxProcessDialog() {
   text("#dialog-title", t("tax.dialog.title"));
   const content = $("#dialog-content");
   if (!content) return notify(currentLanguage === "en" ? "Could not open the tax distribution dialog." : "无法打开税收分配确认窗口。");
-  content.innerHTML = `<p class="dialog-text">${t("tax.legacy.notice")} <code>${CONFIG.legacyTaxVault}</code></p>
+  content.innerHTML = `<p class="dialog-text">${t("tax.dialog.target")}<code>${CONFIG.legacyTaxVault}</code></p>
     <p class="dialog-text">${t("tax.dialog.batchLimit").replace("{count}", batches.length)}</p>
     <p class="dialog-text">${lines}<br><strong>${t("tax.dialog.total").replace("{amount}", formatBNB(total))}</strong></p>
     <p class="dialog-text">${t("tax.dialog.split")}</p>
