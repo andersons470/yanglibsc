@@ -1,12 +1,10 @@
 import { ethers } from "https://cdn.jsdelivr.net/npm/ethers@6.13.4/+esm";
 import { displayMatrixPosition, readMatrixPositionOrdering } from "./matrix-position.mjs";
-import { worldSettlementCall } from "./world-settlement.mjs?v=20261210-batch-v2";
 
 const CONFIG = {
   chainId: 56n,
   readRpc: "https://bsc-rpc.publicnode.com",
   mainnetContractsConfigured: true,
-  worldSettlementMode: "batch-v2",
   orderPurchasesPaused: false,
   vault: "0x19Eb339235B4966FAEeAE36Fb2e1409A6B1AA7c4",
   manager: "0x6f71ADA8b2a526cE0F91A5150B47FF708c521d79",
@@ -19,7 +17,6 @@ const VAULT_ABI = [
   "function claimDirectAndMatrixRewards() returns (uint256 amount)",
   "function claimTeamRewards() returns (uint256 amount)",
   "function settleWorldEpochs(uint256 maxEpochs) returns (uint256 processed)",
-  "function settleWorldEpochsWithBatch(uint256 maxEpochs,uint256 maxPrizeUsers) returns (uint256 processed)",
   "function settleGlobalDividendOrders(uint256 maxUserEntries) returns (uint256 processed)",
   "function buybackExecutor() view returns (address)",
   "function prizePool() view returns (address)",
@@ -2597,51 +2594,25 @@ function renderPools(data) {
   }).join("");
 }
 
-function showWorldSettlementDialog() {
-  if (!account || !chainData) {
-    notify("请先连接钱包并读取主网数据。");
-    return;
-  }
+async function triggerWorldSettlement() {
+  if (settlementInProgress) return;
+  if (!account || !chainData) return notify("请先连接钱包并读取主网数据。");
   const progress = settlementProgress(chainData);
   if (!progress.readable) return notify("结算游标暂不可读，请刷新链上数据后重试。");
   if (!progress.canAdvance) return notify(progress.label);
-  text("#dialog-title", "推进链上结算");
-  const content = $("#dialog-content");
-  if (!content) return notify("无法打开结算确认窗口。");
-  const batchFields = CONFIG.worldSettlementMode === "batch-v2"
-    ? `<p class="dialog-text">礼池每笔最多处理 <input id="settlement-prize-users" type="number" min="1" max="100" step="1" value="50" aria-label="礼池记录数"> 条记录；联创每笔最多推进 1 天。批次越大可能需要更多 Gas。</p>`
-    : `<p class="dialog-text">当前为旧金库接口，礼池批次由链上合约固定，不能在页面调整。</p>`;
-  content.innerHTML = `<p class="dialog-text">${progress.label}。按顺序推进已结束的 12 小时礼池周期；每笔最多推进 1 期，积压时需再次提交。</p>
-    <p class="dialog-text">周期队列追平后，合约也会结算到期联创日（北京时间 08:00 切日）。若换币或全球分红队列仍在处理中，交易可能确认但推进 0 期，可稍后刷新再试。倒计时到点不代表结算已完成。</p>
-    ${batchFields}
-    <p class="dialog-text" id="settlement-status" role="status">任何钱包均可提交，Gas 由提交者承担；请在钱包核对并确认。</p>
-    <button class="button button-gold" id="settlement-confirm" type="button" data-action="settlement-confirm"><span class="button-spinner" aria-hidden="true" hidden></span><span id="settlement-button-label">确认推进</span></button>`;
-  const dialog = $("#app-dialog");
-  if (dialog && !dialog.open) dialog.showModal();
-}
-
-async function triggerWorldSettlement() {
-  if (settlementInProgress) return;
   settlementInProgress = true;
-  const button = $("#settlement-confirm");
-  const spinner = button?.querySelector(".button-spinner");
-  const label = $("#settlement-button-label");
   const setLoading = (loading, value) => {
-    if (button) button.disabled = loading;
-    if (spinner) spinner.hidden = !loading;
-    if (label) label.textContent = value;
     const pageButton = $("#settle-world-epoch");
     if (pageButton) {
       const state = settlementProgress(chainData);
       pageButton.disabled = loading || !state.readable || !state.canAdvance;
       pageButton.textContent = loading
-        ? NAV_TRANSLATIONS["pools.settlement.button.processing"][currentLanguage]
+        ? value
         : settlementButtonLabel(state);
     }
   };
   setLoading(true, "核对网络与钱包…");
   try {
-    const call = worldSettlementCall(CONFIG.worldSettlementMode, $("#settlement-prize-users")?.value);
     if (!provider || !account) throw new Error("请先连接钱包。");
     const network = await provider.getNetwork();
     if (network.chainId !== CONFIG.chainId) throw new Error("请在钱包中手动切换到 BSC 主网。");
@@ -2650,13 +2621,8 @@ async function triggerWorldSettlement() {
       throw new Error("钱包账户已变化，请重新连接并刷新数据。");
     }
     const vault = configuredVault(signer);
-    text("#settlement-status", "请在钱包中核对合约地址和 Gas，并手动确认结算交易。");
     setLoading(true, "等待钱包确认…");
-    const transaction = await vault[call.method](...call.args);
-    const shortHash = `${transaction.hash.slice(0, 10)}…${transaction.hash.slice(-8)}`;
-    text("#settlement-status", `交易已提交，等待 BSC 确认：${shortHash}`);
-    $("#settlement-status")?.setAttribute("title", transaction.hash);
-    setRuntimeTranslation(label, "pools.settlement.button.processing");
+    const transaction = await vault.settleWorldEpochs(1);
     setLoading(true, NAV_TRANSLATIONS["pools.settlement.button.processing"][currentLanguage]);
     await transaction.wait();
 
@@ -2665,17 +2631,15 @@ async function triggerWorldSettlement() {
     const message = pending
       ? "交易已确认，但仍有结算待处理；可能存在队列积压，可稍后刷新并再次触发。"
       : "交易已确认，当前检查到的礼池周期和联创日均已结算。";
-    text("#settlement-status", message);
     notify(message);
   } catch (error) {
     const message = error?.code === 4001 || error?.code === "ACTION_REJECTED"
       ? "你已在钱包中取消本次结算。"
       : error?.shortMessage || error?.reason || error?.message || "结算交易失败，请刷新后重试。";
-    text("#settlement-status", message);
     notify(message);
   } finally {
     settlementInProgress = false;
-    setLoading(false, "确认推进");
+    setLoading(false);
   }
 }
 
@@ -4305,11 +4269,6 @@ function bindUI() {
     }
 
     if (button.dataset.action === "settle-world-epoch") {
-      showWorldSettlementDialog();
-      return;
-    }
-
-    if (button.dataset.action === "settlement-confirm") {
       triggerWorldSettlement();
       return;
     }
