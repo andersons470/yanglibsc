@@ -5356,6 +5356,10 @@ dialog { color:#e7eef8; background:linear-gradient(145deg,#0b1d38,#061329 72%,#0
 #view-rewards .reward-feature strong,
 #view-rewards .reward-summary .silver-feature strong { color:#ffe49a; text-shadow:0 0 16px #e9b74530; }
 #view-rewards .reward-feature .micro { color:#c8d5e3; line-height:1.7; }
+#view-rewards .page-actions { flex-wrap:wrap; }
+#past-rewards .reward-record { gap:12px; flex-wrap:wrap; }
+#past-rewards .record-amount { min-width:0; max-width:100%; overflow-wrap:anywhere; }
+#past-rewards [role="status"] { overflow-wrap:anywhere; }
 #view-rewards .page-actions .button-ghost { color:#ffe49a; border-color:#98733a; background:linear-gradient(180deg,#193451,#0a1b32); }
 #view-rewards .filter-tabs { border-bottom-color:#31506c; }
 #view-rewards .filter-tabs button { color:#c4d0de; }
