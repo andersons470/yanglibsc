@@ -1,5 +1,6 @@
 import { ethers } from "https://cdn.jsdelivr.net/npm/ethers@6.13.4/+esm";
 import { displayMatrixPosition, readMatrixPositionOrdering } from "./matrix-position.mjs";
+import { collectWorldTokenClaims } from "./world-token-claims.mjs";
 
 const CONFIG = {
   chainId: 56n,
@@ -7,6 +8,7 @@ const CONFIG = {
   mainnetContractsConfigured: true,
   orderPurchasesPaused: false,
   vault: "0x19Eb339235B4966FAEeAE36Fb2e1409A6B1AA7c4",
+  firstWorldEpoch: 41595n,
   legacyTaxVault: "0x0331956b21BcAD6b0a0d4fF224acfF7EAF7D21f8",
   manager: "0x6f71ADA8b2a526cE0F91A5150B47FF708c521d79",
   token: "0xe8ef58e6a2259b5cc3a544b5cb4a64b5ee4d7777"
@@ -30,6 +32,7 @@ const VAULT_ABI = [
   "event TaxRevenueBatchProcessed(uint256 processedCount,uint256 failedCount,uint256 totalAmount)",
   "function claimWorldPrize(uint256 poolId,uint256 epoch) returns (uint256 amount)",
   "function claimWorldPrizeToken(uint256 poolId,uint256 epoch) returns (uint256 amount)",
+  "function pendingWorldPrizeToken(address,uint256,uint256) view returns (uint256)",
   "function claimWorldPrizes((uint8 poolId,uint256 epoch)[] claims) returns (uint256 totalAmount)",
   "function globalDividendBalance(address) view returns (uint256)",
   "function claimGlobalDividend() returns (uint256 amount)",
@@ -308,7 +311,7 @@ const NAV_TRANSLATIONS = {
   "home.metric.claimableBnb": { zh: "当前可领取 BNB", en: "Claimable BNB" },
   "home.metric.bnbSources": { zh: "直推、矩阵、团队及最近一期礼池", en: "Direct, matrix, team, and latest pool rewards" },
   "home.metric.claimableToken": { zh: "当前可领取项目代币", en: "Claimable Project Tokens" },
-  "home.metric.tokenSources": { zh: "全球分红及最近一期礼池", en: "Global dividends and latest pool rewards" },
+  "home.metric.tokenSources": { zh: "羊群分红及礼池各期未领代币", en: "Global dividends and unclaimed pool tokens across all periods" },
   "global.wallet.connect": { zh: "连接钱包", en: "Connect Wallet" },
   "global.wallet.noProvider": { zh: "未检测到钱包，请安装 MetaMask 或兼容钱包。", en: "No wallet detected. Install MetaMask or a compatible wallet." },
   "global.wallet.connectFailed": { zh: "连接钱包失败。", en: "Could not connect wallet." },
@@ -550,7 +553,7 @@ const NAV_TRANSLATIONS = {
   "rewards.summary.bnbNote": { zh: "直推、矩阵、团队及最近结束礼池周期；联创奖励按北京时间日期单独查询，不计入此合计", en: "Direct, matrix, team, and latest completed pool rewards. Founder rewards are queried separately by Beijing calendar day and are excluded from this total." },
   "rewards.history.title": { zh: "过往奖励", en: "Past Rewards" },
   "rewards.summary.claimableToken": { zh: "可领取项目代币", en: "Claimable Project Tokens" },
-  "rewards.summary.tokenNote": { zh: "全球分红与最近结束礼池周期；不含更早未领取周期及独立锁仓批次", en: "Global dividends and the latest completed pool period. Earlier unclaimed periods and separate vesting batches are excluded." },
+  "rewards.summary.tokenNote": { zh: "羊群分红与礼池各已结算期未领代币合计；不含独立锁仓及过往奖励", en: "Global dividends and unclaimed pool tokens across settled periods. Separate vesting and past rewards are excluded." },
   "claim.direct.title": { zh: "领取直推与矩阵奖励", en: "Claim Direct & Matrix Rewards" },
   "claim.direct.intro": { zh: "本次只领取直推与矩阵 BNB，不包含团队、联创、全球分红、礼池或锁仓奖励。共享剩余额度为 0 只会停止新增的共享额度奖励，不影响已入账的可领取余额。", en: "This claims direct and matrix BNB only. Team, founder, global dividend, pool, and vesting rewards are excluded. A zero shared allowance only stops new rewards counted toward that cap; it does not block rewards already credited for claiming." },
   "claim.direct.direct": { zh: "直推奖励：", en: "Direct rewards: " },
@@ -648,7 +651,8 @@ const NAV_TRANSLATIONS = {
   "pools.card.tokenUnallocated": { zh: "代币未分配余额", en: "Unallocated Tokens" },
   "pools.card.eligibleCount": { zh: "最近期资格人数", en: "Eligible Users · Latest Period" },
   "pools.card.myBnb": { zh: "我的 BNB 可领", en: "My Claimable BNB" },
-  "pools.card.myToken": { zh: "我的代币可领（本期）", en: "My Claimable Tokens · This Period" },
+  "pools.card.myToken": { zh: "我的代币可领（各期合计）", en: "My Claimable Tokens · All Periods" },
+  "pools.card.tokenClaimPeriods": { zh: "按期领取代币（{count} 期）", en: "Claim Tokens by Period ({count})" },
   "pools.card.levelRequirement": { zh: "等级门槛", en: "Level Requirement" },
   "pools.card.levelMet": { zh: "✓ 已达标", en: "✓ Eligible" },
   "pools.card.levelNeeded": { zh: "需要 LV", en: "Requires LV" },
@@ -722,6 +726,7 @@ const NAV_TRANSLATIONS = {
   "rewards.record.tokenNote": { zh: "项目代币", en: "Project Tokens" },
   "rewards.record.poolName": { zh: "LV{level} 世界奖池", en: "LV{level} World Pool" },
   "rewards.record.periodSettled": { zh: "最近结束期 · 已结算", en: "Latest Completed Period · Settled" },
+  "rewards.record.poolAllPeriods": { zh: "各已结算期未领合计", en: "Unclaimed Total Across Settled Periods" },
   "rewards.record.periodPending": { zh: "最近结束期 · 未结算", en: "Latest Completed Period · Pending Settlement" },
   "rewards.record.goPool": { zh: "去三羊礼池领取", en: "Go to Gift Pools" },
   "rewards.record.goPoolStatus": { zh: "前往三羊礼池查看本期领取", en: "View this period's claim in Gift Pools" },
@@ -1360,7 +1365,7 @@ function totalClaimableBNB(data) {
 
 function totalClaimableTokens(data) {
   return data.globalTokens +
-    data.pools.reduce((sum, pool) => sum + pool.token.userClaimable, 0n);
+    data.pools.reduce((sum, pool) => sum + pool.tokenClaims.total, 0n);
 }
 
 function localizedSettlementLabel(state) {
@@ -2903,8 +2908,8 @@ function renderRewards(data) {
       icon: "pool",
       type: "pool",
       title: t("rewards.record.poolName").replace("{level}", String(pool.id)),
-      note: t(pool.token.settled ? "rewards.record.periodSettled" : "rewards.record.periodPending"),
-      amount: formatToken(pool.token.userClaimable, data.tokenDecimals, data.tokenSymbol),
+      note: t("rewards.record.poolAllPeriods"),
+      amount: formatToken(pool.tokenClaims.total, data.tokenDecimals, data.tokenSymbol),
       poolId: pool.id
     }))
   ].filter((entry) => rewardFilter === "all" || entry.category === rewardFilter);
@@ -3024,12 +3029,17 @@ function renderPools(data) {
         <div><span>${t("pools.card.tokenUnallocated")}</span><b>${formatToken(pool.token.unallocated, data.tokenDecimals, data.tokenSymbol)}</b></div>
         <div><span>${t("pools.card.eligibleCount")}</span><b>${pool.token.eligibleCount}</b></div>
         <div><span>${t("pools.card.myBnb")}</span><b>${formatBNB(pool.bnb.userClaimable)}</b></div>
-        <div><span>${t("pools.card.myToken")}</span><b>${formatToken(pool.token.userClaimable, data.tokenDecimals, data.tokenSymbol)}</b></div>
+        <div><span>${t("pools.card.myToken")}</span><b>${formatToken(pool.tokenClaims.total, data.tokenDecimals, data.tokenSymbol)}</b></div>
         <div><span>${t("pools.card.levelRequirement")}</span><b class="${levelMet ? "pool-level-met" : ""}">${levelMet ? t("pools.card.levelMet") : `${t("pools.card.levelNeeded")} ${pool.id}`}</b></div>
       </div>
       <div class="pool-claim-actions">
         <button class="button button-ghost record-claim-button" data-action="claim-pool-bnb" data-pool-id="${pool.id}" data-epoch="${epoch}" ${pool.bnb.userClaimable === 0n ? "disabled" : ""}>${pool.bnb.userClaimable === 0n ? t("pools.card.noBnb") : t("pools.card.claimBnb")}</button>
-        <button class="button button-ghost record-claim-button" data-action="claim-pool-token" data-pool-id="${pool.id}" data-epoch="${epoch}" ${pool.token.userClaimable === 0n ? "disabled" : ""}>${pool.token.userClaimable === 0n ? t("pools.card.noToken") : t("pools.card.claimToken")}</button>
+        ${pool.tokenClaims.claims.length ? `<details>
+          <summary>${t("pools.card.tokenClaimPeriods").replace("{count}", pool.tokenClaims.claims.length)}</summary>
+          <div class="pool-claim-actions">${pool.tokenClaims.claims.map(claim =>
+            `<button type="button" class="button button-ghost record-claim-button" data-action="claim-pool-token" data-pool-id="${pool.id}" data-epoch="${claim.epoch}">${t("pool.claim.single.epoch")}${claim.epoch} · ${formatToken(claim.amount, data.tokenDecimals, data.tokenSymbol)} · ${t("pools.card.claimToken")}</button>`
+          ).join("")}</div>
+        </details>` : `<button type="button" class="button button-ghost record-claim-button" disabled>${t("pools.card.noToken")}</button>`}
       </div>
     </article>`;
   }).join("");
@@ -3346,9 +3356,9 @@ function showWorldPoolClaimDialog(poolId, epoch, kind) {
   const t = (key) => NAV_TRANSLATIONS[key][currentLanguage];
   if (!account || !chainData) { notify(t("pool.claim.shared.noWallet")); return; }
   const pool = chainData.pools.find((item) => item.id === poolId);
-  if (!pool || pool.epoch !== epoch) { notify(t("pool.claim.single.periodChanged")); return; }
   const isToken = kind === "token";
-  const amount = isToken ? pool.token.userClaimable : pool.bnb.userClaimable;
+  if (!pool || (!isToken && pool.epoch !== epoch)) { notify(t("pool.claim.single.periodChanged")); return; }
+  const amount = isToken ? pool.tokenClaims.claims.find(claim => claim.epoch === epoch)?.amount ?? 0n : pool.bnb.userClaimable;
   if (amount === 0n) { notify(t("pool.claim.single.empty")); return; }
   const poolName = t(`pools.name.${poolId}`);
   const asset = t(isToken ? "pool.claim.single.assetToken" : "pool.claim.single.assetBnb");
@@ -4840,6 +4850,37 @@ async function connectWallet() {
   }
 }
 
+async function readWorldPools(vault, wallet, lastClosedEpoch, blockTag) {
+  const options = { blockTag };
+  const prizeAddress = await vault.prizePool(options);
+  const prize = new ethers.Contract(prizeAddress, SETTLEMENT_POOL_ABI, readProvider);
+  const multicall = new ethers.Contract("0xcA11bde05977b3631167028862bE2a173976CA11", [
+    "function aggregate3((address target,bool allowFailure,bytes callData)[]) payable returns((bool success,bytes returnData)[])"
+  ], readProvider);
+  const method = "pendingWorldPrizeToken";
+  const [nextTokenEpoch, poolStatus] = await Promise.all([
+    prize.nextTokenEpochToSettle(options),
+    Promise.all(POOLS.map(async pool => {
+      const [bnb, token] = await Promise.all([
+        vault.worldPoolStatus(wallet, pool.id, lastClosedEpoch, options),
+        vault.worldPoolTokenStatus(wallet, pool.id, lastClosedEpoch, options)
+      ]);
+      return { ...pool, epoch: lastClosedEpoch, bnb, token };
+    }))
+  ]);
+  const claims = await collectWorldTokenClaims(POOLS.map(pool => pool.id), CONFIG.firstWorldEpoch, nextTokenEpoch,
+    async batch => {
+      const results = await multicall.aggregate3.staticCall(batch.map(({ id, epoch }) => [
+        vault.target, false, vault.interface.encodeFunctionData(method, [wallet, id, epoch])
+      ]), options);
+      return results.map(result => {
+        if (!result.success) throw new Error("Failed to read pending pool token reward.");
+        return vault.interface.decodeFunctionResult(method, result.returnData)[0];
+      });
+    });
+  return poolStatus.map(pool => ({ ...pool, tokenClaims: claims.get(pool.id) }));
+}
+
 async function loadSecondaryPageData(view, vault, manager, token, block) {
   const founderDay = BigInt(Math.floor(block.timestamp / 86400));
   const currentEpoch = BigInt(Math.floor((block.timestamp + 8 * 60 * 60) / (12 * 60 * 60)));
@@ -4852,13 +4893,7 @@ async function loadSecondaryPageData(view, vault, manager, token, block) {
     const [player, tokenDecimals, tokenSymbol, pools] = await Promise.all([
       view === "pools" ? vault.playerStatus(account) : Promise.resolve(chainData?.player),
       token.decimals(), token.symbol(),
-      Promise.all(POOLS.map(async (pool) => {
-        const [bnb, projectToken] = await Promise.all([
-          vault.worldPoolStatus(account, pool.id, lastClosedEpoch),
-          vault.worldPoolTokenStatus(account, pool.id, lastClosedEpoch)
-        ]);
-        return { ...pool, epoch: lastClosedEpoch, bnb, token: projectToken };
-      }))
+      readWorldPools(vault, account, lastClosedEpoch, block.number)
     ]);
     if (view === "pools" && !player) throw new Error("读取等级状态失败，请刷新重试。");
     if (view === "rewards") {
@@ -5084,13 +5119,7 @@ async function refreshChainData(force = true) {
       vault.reinvestStatus(account),
       token.decimals(),
       token.symbol(),
-      Promise.all(POOLS.map(async (pool) => {
-        const [bnb, projectToken] = await Promise.all([
-          vault.worldPoolStatus(account, pool.id, lastClosedEpoch),
-          vault.worldPoolTokenStatus(account, pool.id, lastClosedEpoch)
-        ]);
-        return { ...pool, epoch: lastClosedEpoch, bnb, token: projectToken };
-      }))
+      readWorldPools(vault, requestedAccount, lastClosedEpoch, block.number)
     ]);
 
     const [lifetimePaid, lifetimeRewardEquivalent, lifetimeRewardCapacity, remainingRewardCapacity, settlementCaughtUp] = await Promise.all([
