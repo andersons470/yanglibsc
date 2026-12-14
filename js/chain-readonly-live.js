@@ -1,16 +1,17 @@
 import { ethers } from "https://cdn.jsdelivr.net/npm/ethers@6.13.4/+esm";
 import { displayMatrixPosition, readMatrixPositionOrdering } from "./matrix-position.mjs";
+import { FOUNDER_BENEFIT_ABI, FOUNDER_FUND_TOKEN_ABI, readFounderBenefit, readFounderFunding, parseFounderFundingAmount, verifyFounderFundingReceipt, verifyFounderFundingTransaction } from "./founder-benefit-core.mjs?v=20261214-founder-funding-v2";
 
 const CONFIG = {
   chainId: 56n,
-  readRpc: "https://bsc-rpc.publicnode.com",
+  readRpc: "https://rpc.ankr.com/bsc/79933c434b129746bce3bab41e14839cdf840acbf4c1db40b2a3db882cc243c7",
   mainnetContractsConfigured: true,
   orderPurchasesPaused: false,
-  vault: "0x19Eb339235B4966FAEeAE36Fb2e1409A6B1AA7c4",
-  firstWorldEpoch: 41595n,
-  legacyTaxVault: "0x0331956b21BcAD6b0a0d4fF224acfF7EAF7D21f8",
-  manager: "0x6f71ADA8b2a526cE0F91A5150B47FF708c521d79",
-  token: "0xe8ef58e6a2259b5cc3a544b5cb4a64b5ee4d7777"
+  vault: "0xb5BaC0346fABF2ceeDA3317fD302b240C1Af126F",
+  firstWorldEpoch: 41601n,
+  manager: "0x228704781F348A9F0b500c84bBD834c66d37d023",
+  token: "0x4cc3ce00cfe15e160258008f09f42a647c317777",
+  founderTokenPool: "0x8c663Da4e9944Fd7DF072859B381cC56b8Ce8D07"
 };
 
 const VAULT_ABI = [
@@ -29,6 +30,7 @@ const VAULT_ABI = [
   "function MAX_TAX_REVENUE_BATCH_SIZE() view returns (uint256)",
   "function processTaxRevenueBatch(uint256[] epochs,uint256[] founderDays) returns (uint256 processedCount,uint256 failedCount,uint256 totalAmount,bytes4[] failureSelectors)",
   "event TaxRevenueBatchProcessed(uint256 processedCount,uint256 failedCount,uint256 totalAmount)",
+  "event TaxRevenueBatchProcessed(uint256 processedCount,uint256 failedCount,uint256 totalAmount,uint256 remainingPending)",
   "function claimWorldPrize(uint256 poolId,uint256 epoch) returns (uint256 amount)",
   "function claimWorldPrizeToken(uint256 poolId,uint256 epoch) returns (uint256 amount)",
   "function pendingWorldPrizeToken(address,uint256,uint256) view returns (uint256)",
@@ -49,16 +51,6 @@ const VAULT_ABI = [
   "function worldPoolTokenStatus(address,uint256,uint256) view returns (uint256 unallocated,uint256 outstanding,uint256 totalLiabilities,bool settled,uint256 eligibleCount,uint256 available,uint256 released,uint256 perUser,uint256 allocated,uint256 carryForward,uint256 userClaimable)"
 ];
 
-const VESTING_HISTORY = {
-  vault: "0x0331956b21BcAD6b0a0d4fF224acfF7EAF7D21f8",
-  manager: "0x7967978Fe9263dFb230544a16d29fe08FC1BaFb5",
-  firstCurrentOrder: 1794n
-};
-const VESTING_HISTORY_ABI = [
-  "function buybackOrderStatus(uint256) view returns (address user,uint16 status,uint256 bnbAmount,uint256 tokenAmount,uint256 boughtAt,uint256 claimedAmount,uint256 claimableAmount)",
-  "function claimVestedTokens(uint256) returns (uint256)"
-];
-
 const SETTLEMENT_POOL_ABI = [
   "function nextEpochToSettle() view returns (uint256)",
   "function nextTokenEpochToSettle() view returns (uint256)"
@@ -66,6 +58,9 @@ const SETTLEMENT_POOL_ABI = [
 const SETTLEMENT_REWARDS_ABI = [
   "function nextFounderDayToSettle() view returns (uint256)",
   "function globalDividendQueueCaughtUpThrough(uint256 boundaryTimestamp) view returns (bool)"
+];
+const FOUNDER_ELIGIBILITY_ABI = [
+  "function founderEligibleAtDay(address user,uint256 day) view returns (bool)"
 ];
 const TAX_PROCESS_ERRORS = new ethers.Interface([
   "error InvalidTaxEpoch()", "error InvalidFounderFunding()", "error InvalidMarketingFunding()",
@@ -177,7 +172,7 @@ const NAV_TRANSLATIONS = {
   "page.invite.description": { zh: "推荐双奖，连接有礼。不考核奖励接收人自身等级。", en: "Earn direct and team rewards through referrals. Recipients are not required to meet a personal level threshold." },
   "invite.relationship": { zh: "邀请关系 · 链上数据", en: "Referral Network · On-chain Data" },
   "invite.community.title": { zh: "把伙伴连接起来。", en: "Bring Your Community Together." },
-  "invite.community.rule": { zh: "直推 10% + 第 2–8 层团队合计 10%，按各自条件计奖。", en: "10% for direct referrals + 10% across levels 2–8, subject to eligibility rules." },
+  "invite.community.rule": { zh: "直推 20% + 第 2–8 层团队合计 10%，按各自条件计奖。", en: "20% for direct referrals + 10% across levels 2–8, subject to eligibility rules." },
   "invite.action.copy": { zh: "复制", en: "Copy" },
   "invite.link.note": { zh: "分享邀请链接；新用户开通 LV1 时自动填入邀请码，可自行修改。", en: "Share your link. The referral code is prefilled when a new user activates LV1 and can be changed." },
   "invite.stats.direct": { zh: "直推 LV3+", en: "Direct Referrals at LV3+" },
@@ -188,7 +183,7 @@ const NAV_TRANSLATIONS = {
   "invite.unlocks.title": { zh: "团队奖解锁", en: "Team Reward Unlocks" },
   "invite.unlocks.note": { zh: "按直推 LV3+ 人数解锁", en: "Unlocked by the number of direct referrals at LV3+" },
   "invite.founder.title": { zh: "领头羊库", en: "Founder Pool" },
-  "invite.founder.rule": { zh: "直推 5 名真实 LV5 + 团队业绩 10 BNB，达标后按规则参与。", en: "Refer 5 active LV5 users and reach 10 BNB in team volume to qualify under the pool rules." },
+  "invite.founder.rule": { zh: "业绩资格条件：直推 5 名真实 LV5，八代团队业绩达到 10 BNB。已拥有联创资格的用户，业绩进度仅供参考。", en: "Performance qualification requires 5 active LV5 direct referrals and 10 BNB in eight-generation team volume. For existing founders, progress is for reference only." },
   "invite.founder.directLabel": { zh: "真实 LV5 直推", en: "Active LV5 Direct Referrals" },
   "invite.founder.volumeLabel": { zh: "合格团队业绩", en: "Qualified Team Volume" },
   "invite.founder.scheduleTime": { zh: "北京时间 08:00", en: "08:00 Beijing Time" },
@@ -221,13 +216,15 @@ const NAV_TRANSLATIONS = {
   "dialog.gameplay.order.team": { zh: "团队奖励", en: "Team Rewards" },
   "dialog.gameplay.order.vesting": { zh: "个人回购锁仓", en: "Payer Buyback Vesting" },
   "dialog.gameplay.order.burn": { zh: "回购销毁", en: "Buyback and Burn" },
-  "dialog.gameplay.tax.title": { zh: "交易税 · 税收净额分配", en: "Transaction Tax · Net Tax Allocation" },
-  "dialog.gameplay.tax.reserve": { zh: "分配前先补手续费储备", en: "Fee reserve is replenished first" },
+  "dialog.gameplay.tax.title": { zh: "交易税 · 整体分配", en: "Transaction Tax · Overall Allocation" },
+  "dialog.gameplay.tax.reserve": { zh: "以全部交易税为基数", en: "Based on the total transaction tax" },
+  "dialog.gameplay.tax.liquidity": { zh: "做市", en: "Market Making" },
   "dialog.gameplay.tax.world": { zh: "世界礼池", en: "World Gift Pool" },
   "dialog.gameplay.tax.founder": { zh: "联创奖励", en: "Founder Rewards" },
   "dialog.gameplay.tax.buyback": { zh: "税收回购", en: "Tax Buyback" },
   "dialog.gameplay.tax.marketing": { zh: "营销", en: "Marketing" },
-  "dialog.gameplay.tax.note": { zh: "比例按补足手续费储备后的剩余税收计算；此处不是代币买卖税率。", en: "Percentages apply to the remaining tax after replenishing the fee reserve. These are not token trading tax rates." },
+  "dialog.gameplay.tax.robotGas": { zh: "机器人 Gas 费", en: "Robot Gas Fees" },
+  "dialog.gameplay.tax.note": { zh: "50% 用于做市，另 50% 进入金库。金库按需先补手续费储备；25% / 15% / 10% 以无需补充储备为基准，实际会随补充金额变化。金库的营销部分转入营销钱包，机器人 Gas 需由钱包另行安排。此处不是代币买卖税率。", en: "50% is allocated to market making and the other 50% goes to the vault. The vault first replenishes its fee reserve as needed; 25% / 15% / 10% assume no reserve top-up and vary when a top-up is required. The vault pays its marketing portion to the marketing wallet; robot gas must be arranged separately. These are not token trading tax rates." },
   "dialog.gameplay.disclaimer": { zh: "奖励不保证固定收益，实际受资格与结算周期影响。礼池需链上手动结算；购买、复投和领取均由你在钱包确认，Gas 另计。", en: "Rewards are not guaranteed and depend on eligibility and settlement periods. Pool settlement is triggered on-chain. You confirm purchases, reinvestments, and claims in your wallet; gas is additional." },
   "dialog.allocation.title": { zh: "订单的七个去向", en: "Where Your Order Goes" },
   "dialog.allocation.intro": { zh: "以下比例以订单金额为基数，合计 100%。每条路线有不同接收对象，不是付款人可同时领取的收益率。", en: "Percentages are based on the order amount and total 100%. Each route has a different recipient; they are not combined returns payable to the purchaser." },
@@ -297,9 +294,11 @@ const NAV_TRANSLATIONS = {
   "allocation.note": { zh: "以上为订单分配比例，各路线按不同接收对象与资格分配。", en: "These are order allocation percentages. Each route has its own recipients and eligibility rules." },
   "tax.heading": { zh: "交易税分配", en: "Transaction Tax Allocation" },
   "tax.route.world": { zh: "世界礼池", en: "World Gift Pool" },
+  "tax.route.liquidity": { zh: "做市", en: "Market Making" },
   "tax.route.founder": { zh: "联创奖励", en: "Founder Rewards" },
   "tax.route.buyback": { zh: "税收回购", en: "Tax Buyback" },
   "tax.route.marketing": { zh: "营销", en: "Marketing" },
+  "tax.route.robotGas": { zh: "机器人 Gas 费", en: "Robot Gas Fees" },
   "sidebar.tagline": { zh: "每一份礼遇，都有来处。", en: "Every gift has a story." },
   "sidebar.rules": { zh: "了解羊礼机制", en: "How Goat Fortunes Works" },
   "home.account.title": { zh: "我的礼遇", en: "My Rewards" },
@@ -356,7 +355,7 @@ const NAV_TRANSLATIONS = {
   "tax.dialog.batchLimit": { zh: "本次最多处理 {count} 批；单项失败会隔离跳过，不影响其他批次。", en: "Up to {count} batches will be processed. A failed item is isolated and will not affect the others." },
   "tax.dialog.batchLine": { zh: "周期 {epoch} · {date}：{amount}", en: "Period {epoch} · {date}: {amount}" },
   "tax.dialog.total": { zh: "本次合计：{amount}", en: "Total: {amount}" },
-  "tax.dialog.split": { zh: "每批先补手续费储备，再将剩余金额按 50% / 20% / 20% / 10% 分配。任何人均可提交，Gas 由提交者承担。", en: "Each batch first replenishes the fee reserve; the remainder is split 50% / 20% / 20% / 10%. Anyone may submit and pays the gas fee." },
+  "tax.dialog.split": { zh: "税收按上述目标合约的链上规则分配。任何人均可提交，Gas 由提交者承担。", en: "Tax is distributed according to the target contract's on-chain rules. Anyone may submit and pays the gas fee." },
   "tax.dialog.preflight": { zh: "提交前会逐项核对批次金额并模拟预检；请在钱包中手动确认。", en: "Batch amounts will be rechecked and simulated before submission. Confirm manually in your wallet." },
   "tax.dialog.confirm": { zh: "确认分配", en: "Confirm Distribution" },
   "tax.status.noBatch": { zh: "当前没有可处理税收，请刷新后重试。", en: "No processable tax is available. Refresh and try again." },
@@ -550,9 +549,8 @@ const NAV_TRANSLATIONS = {
   "rewards.action.invite": { zh: "我的邀请", en: "My Invitations" },
   "rewards.summary.claimableBnb": { zh: "可领取 BNB", en: "Claimable BNB" },
   "rewards.summary.bnbNote": { zh: "直推、矩阵、团队及最近结束礼池周期；联创奖励按北京时间日期单独查询，不计入此合计", en: "Direct, matrix, team, and latest completed pool rewards. Founder rewards are queried separately by Beijing calendar day and are excluded from this total." },
-  "rewards.history.title": { zh: "过往奖励", en: "Past Rewards" },
   "rewards.summary.claimableToken": { zh: "可领取项目代币", en: "Claimable Project Tokens" },
-  "rewards.summary.tokenNote": { zh: "羊群分红与礼池各已结算期未领代币合计；不含独立锁仓及过往奖励", en: "Global dividends and unclaimed pool tokens across settled periods. Separate vesting and past rewards are excluded." },
+  "rewards.summary.tokenNote": { zh: "羊群分红与礼池各已结算期未领代币合计；不含独立锁仓", en: "Global dividends and unclaimed pool tokens across settled periods, excluding separate vesting." },
   "claim.direct.title": { zh: "领取直推与矩阵奖励", en: "Claim Direct & Matrix Rewards" },
   "claim.direct.intro": { zh: "本次只领取直推与矩阵 BNB，不包含团队、联创、全球分红、礼池或锁仓奖励。共享剩余额度为 0 只会停止新增的共享额度奖励，不影响已入账的可领取余额。", en: "This claims direct and matrix BNB only. Team, founder, global dividend, pool, and vesting rewards are excluded. A zero shared allowance only stops new rewards counted toward that cap; it does not block rewards already credited for claiming." },
   "claim.direct.direct": { zh: "直推奖励：", en: "Direct rewards: " },
@@ -630,6 +628,65 @@ const NAV_TRANSLATIONS = {
   "rewards.filter.bnb": { zh: "BNB 奖励", en: "BNB Rewards" },
   "rewards.filter.token": { zh: "代币奖励", en: "Token Rewards" },
   "rewards.filter.lock": { zh: "锁仓释放", en: "Vesting" },
+  "rewards.filter.founderBenefit": { zh: "联创福利", en: "Founder Benefit" },
+  "benefit.description": { zh: "每位符合资格的联创可领取一次 50 万项目代币，限量 88 份，以链上成功领取顺序为准。", en: "Eligible founders can claim 500,000 project tokens once. Limited to 88 successful claims." },
+  "benefit.balance": { zh: "福利池可用余额", en: "Available pool balance" },
+  "benefit.remaining": { zh: "剩余份额", en: "Remaining shares" },
+  "benefit.qualification": { zh: "我的联创资格", en: "Founder eligibility" },
+  "benefit.qualified": { zh: "已具备资格", en: "Eligible founder" },
+  "benefit.notQualified": { zh: "还不是联创", en: "Not a founder" },
+  "benefit.connect": { zh: "请先连接钱包。", en: "Connect your wallet first." },
+  "benefit.notConfigured": { zh: "福利池尚未配置或部署，暂不可领取。", en: "The benefit pool is not configured or deployed." },
+  "benefit.invalidConfig": { zh: "合约地址配置无效或合约不存在，暂不可领取。", en: "The contract configuration is invalid or not deployed." },
+  "benefit.bindingMismatch": { zh: "福利池与当前金库、代币或联创合约不匹配，暂不可领取。", en: "The pool does not match the configured vault, token, or founder registry." },
+  "benefit.businessNotReady": { zh: "业务尚未初始化或开放，暂不可领取。", en: "Business is not initialized or open." },
+  "benefit.wrongNetwork": { zh: "请切换至 BSC 主网。", en: "Switch to BSC Mainnet." },
+  "benefit.readFailed": { zh: "福利池读取失败，请刷新重试；读取失败不代表余额为零。", en: "Could not read the benefit pool. A read failure does not mean a zero balance." },
+  "benefit.loading": { zh: "正在读取链上福利状态…", en: "Loading benefit status…" },
+  "benefit.ready": { zh: "符合领取条件，请在钱包中确认交易并核对 Gas。", en: "Eligible to claim. Review the transaction and gas in your wallet." },
+  "benefit.notFounder": { zh: "你还不是联创，暂不可领取。", en: "You are not a founder and cannot claim." },
+  "benefit.claimed": { zh: "你已领取过联创福利。", en: "You have already claimed this benefit." },
+  "benefit.soldOut": { zh: "88 份福利已全部领完。", en: "All 88 shares have been claimed." },
+  "benefit.insufficient": { zh: "福利池资金不足，暂不可领取。", en: "The pool does not have enough funded tokens." },
+  "benefit.migration": { zh: "业务迁移期间暂不可领取。", en: "Claims are unavailable during migration." },
+  "benefit.pending": { zh: "交易状态待确认，请刷新核对，暂不可重复领取。", en: "Transaction confirmation is pending. Refresh to check; do not retry." },
+  "benefit.confirmed": { zh: "联创福利领取已确认。", en: "Founder benefit claim confirmed." },
+  "benefit.failed": { zh: "领取交易失败，请刷新后重试。", en: "Claim transaction failed. Refresh before retrying." },
+  "benefit.cancelled": { zh: "你已取消钱包确认。", en: "Wallet confirmation cancelled." },
+  "benefit.storage": { zh: "无法保存交易状态，暂不可发起领取。", en: "Cannot save transaction tracking; claim is disabled." },
+  "benefit.claim": { zh: "领取 50 万代币", en: "Claim 500,000 tokens" },
+  "benefit.refresh": { zh: "刷新状态", en: "Refresh" },
+  "benefitFund.title": { zh: "增加奖池（非质押）", en: "Fund Pool (Not Staking)" },
+  "benefitFund.intro": { zh: "为联创福利池注入项目代币，不会获得质押收益。", en: "Fund the founder benefit pool with project tokens. This is not staking." },
+  "benefitFund.amount": { zh: "注资数量", en: "Funding amount" },
+  "benefitFund.token": { zh: "项目代币", en: "Project token" },
+  "benefitFund.notice": { zh: "注资不可撤回，非质押。请先授权，再通过福利池 fund() 注资；直接转入不会入账。实际到账可能因代币税少于输入数量；为防超限，输入数量不可超过累计剩余额度。", en: "Funding is irreversible and is not staking. Approve, then fund the pool; direct transfers are not credited. Transfer tax may reduce the received amount. The requested amount cannot exceed the remaining cumulative cap." },
+  "benefitFund.viewTx": { zh: "查看链上交易", en: "View transaction" },
+  "benefitFund.close": { zh: "关闭", en: "Close" },
+  "benefitFund.check": { zh: "核对状态", en: "Check status" },
+  "benefitFund.next": { zh: "检查并继续", en: "Check and continue" },
+  "benefitFund.confirm": { zh: "确认注资", en: "Confirm funding" },
+  "benefitFund.context": { zh: "钱包余额：{balance} · 累计可注资剩余：{remaining}", en: "Wallet balance: {balance} · Remaining funding cap: {remaining}" },
+  "benefitFund.invalidAmount": { zh: "请输入大于零的数量，最多 18 位小数，不支持科学计数法。", en: "Enter a positive amount with at most 18 decimal places; scientific notation is not supported." },
+  "benefitFund.insufficientBalance": { zh: "钱包代币余额不足。", en: "Insufficient token balance." },
+  "benefitFund.capExceeded": { zh: "输入数量超过累计剩余注资上限。", en: "Amount exceeds the remaining cumulative funding cap." },
+  "benefitFund.nodeBehind": { zh: "钱包节点尚未同步授权区块，请稍后核对状态。", en: "The wallet node has not indexed the approval block. Check again later." },
+  "benefitFund.checking": { zh: "正在核对钱包、合约和注资额度…", en: "Checking wallet, contracts, and funding capacity…" },
+  "benefitFund.approvalWallet": { zh: "请在钱包中确认精确授权。", en: "Confirm the exact token approval in your wallet." },
+  "benefitFund.approvalReady": { zh: "授权已确认。请点击“检查并继续”模拟注资。", en: "Approval confirmed. Select Check and continue to simulate funding." },
+  "benefitFund.approvalInsufficient": { zh: "交易已确认，但当前授权不足；请检查代币后重新核对。", en: "Transaction confirmed, but the current allowance is insufficient. Check the token." },
+  "benefitFund.preview": { zh: "模拟结果：从钱包转出 {requested}，预计入账 {received}。确认不可撤回后，再点击“确认注资”。实际到账以链上事件为准。", en: "Simulation: send {requested}, estimated credited {received}. Funding is irreversible. Select Confirm funding to proceed; actual credited amount is determined on-chain." },
+  "benefitFund.previewChanged": { zh: "模拟到账数量已变化，请重新核对后确认。", en: "The simulated credited amount changed. Review and confirm again." },
+  "benefitFund.fundingWallet": { zh: "请在钱包中确认福利池注资交易。", en: "Confirm the pool funding transaction in your wallet." },
+  "benefitFund.pending": { zh: "交易尚未确认，请核对状态，勿重复提交。", en: "Transaction pending. Check status and do not resubmit." },
+  "benefitFund.unknown": { zh: "交易状态不明，请先检查钱包记录和区块浏览器，勿重复提交。", en: "Transaction status is unknown. Check your wallet and explorer; do not resubmit." },
+  "benefitFund.review": { zh: "交易已确认但入账记录未能核实，请检查链上记录，勿重复提交。", en: "Transaction confirmed but funding records could not be verified. Inspect the chain; do not resubmit." },
+  "benefitFund.success": { zh: "注资已确认，实际入账 {amount}。", en: "Funding confirmed. Actual credited: {amount}." },
+  "benefitFund.failed": { zh: "交易失败；若授权已成功，授权可能仍然有效，请在钱包中核对。", en: "Transaction failed. Any previous approval may remain active; check your wallet." },
+  "benefitFund.cancelled": { zh: "你已取消钱包操作；若之前已授权，授权可能仍然有效。", en: "Wallet request cancelled. Any previous approval may remain active." },
+  "benefitFund.storage": { zh: "无法保存交易记录，已停止操作。", en: "Transaction tracking is unavailable. Operation stopped." },
+  "benefitFund.accountChanged": { zh: "钱包账户或网络已变化，请重新核对。", en: "Wallet account or network changed. Check again." },
+  "benefitFund.readFailed": { zh: "读取或模拟失败，请核对合约和代币后重试。", en: "Read or simulation failed. Check the contracts and token." },
   "rewards.vesting.title": { zh: "每笔独立锁仓，按批次释放", en: "Orders Vest Separately, Released in Batches" },
   "rewards.vesting.description": { zh: "订单 10% 回购锁仓，先锁 15 天，再分 20 天释放；每天释放该批代币数量的 5%。另列 5% 回购销毁，不作为领取奖励。", en: "Ten percent of each order is used to buy tokens for the payer and vested separately: a 15-day lock, followed by 20 days of linear release at 5% of that batch per day. Another 5% is used for buyback and burn and is not a claimable reward." },
   "rewards.vesting.details": { zh: "查看释放说明", en: "View Vesting Details" },
@@ -638,7 +695,7 @@ const NAV_TRANSLATIONS = {
   "pools.clock.countdownLabel": { zh: "距下次结算", en: "Until Next Settlement" },
   "pools.action.rules": { zh: "结算与领取说明", en: "Settlement & Claiming Guide" },
   "pools.source.title": { zh: "礼池资金，从哪里来？", en: "Where Do Pool Funds Come From?" },
-  "pools.source.description": { zh: "订单金额的 15% + 实收交易税的 50% + 未达标矩阵奖分流，按规则买币后进入礼池。三个子池按 50% / 30% / 20% 分池；无人符合条件的子池继续累计。", en: "Pools receive 15% of each order, 50% of collected transaction tax, and matrix rewards routed from ineligible recipients; funds are used to buy tokens under the rules. The three pools split 50% / 30% / 20%. A pool carries forward when no one qualifies." },
+  "pools.source.description": { zh: "礼池资金包括订单金额的 25%、进入金库的税收补足手续费储备后剩余部分的 50%，以及按规则分流的奖励；三个子池按 50% / 30% / 20% 分配。", en: "Pool funding includes 25% of each order, 50% of vault tax remaining after the fee reserve is replenished, and rewards routed under the rules. The three pools split 50% / 30% / 20%." },
   "pools.source.levels": { zh: "查看开通等级", en: "View Activation Levels" },
   "dialog.poolGuide.title": { zh: "当前开放范围", en: "Current Scope" },
   "dialog.poolGuide.body": { zh: "七阶购买、复投及奖励领取均按链上状态执行，交易由钱包确认；礼池结算需手动触发。", en: "Level purchases, reinvestments, and reward claims follow on-chain state and are confirmed in your wallet. Pool settlement must be triggered manually." },
@@ -738,13 +795,6 @@ const NAV_TRANSLATIONS = {
   "rewards.lock.connect": { zh: "连接钱包后读取链上锁仓批次。", en: "Connect your wallet to load on-chain vesting batches." },
   "rewards.lock.toolbar": { zh: "我的批次 · 可领取金额以链上实时状态为准。", en: "My batches · Claimable amounts reflect live on-chain status." },
   "rewards.lock.refresh": { zh: "刷新订单", en: "Refresh Orders" },
-  "rewards.lock.history": { zh: "过往锁仓", en: "Past Vesting" },
-  "rewards.lock.historyNote": { zh: "过往批次单独领取。锁仓期间不可领取，已释放的代币可按订单领取。", en: "Past batches are claimed separately. Once tokens are released, claim them by order." },
-  "rewards.lock.historyClaim": { zh: "领取此批次", en: "Claim This Batch" },
-  "rewards.lock.historyWaiting": { zh: "交易已提交，正在等待链上确认…", en: "Transaction submitted. Waiting for confirmation…" },
-  "rewards.lock.historyCheckTx": { zh: "暂未确认交易结果，请先在钱包核对交易记录，不要重复领取。", en: "Confirmation is unavailable. Check the transaction in your wallet before retrying." },
-  "rewards.lock.historyBought": { zh: "已回购", en: "Bought" },
-  "rewards.lock.historyClaimable": { zh: "当前可领取", en: "Currently claimable" },
   "rewards.lock.scanReady": { zh: "准备读取链上订单索引…", en: "Preparing to load the on-chain order index…" },
   "rewards.lock.scanLoading": { zh: "正在读取我的批次…", en: "Loading my batches…" },
   "rewards.lock.scanSummary": { zh: "共 {total} 笔 · 第 {page} / {pages} 页", en: "{total} orders · Page {page} of {pages}" },
@@ -825,15 +875,13 @@ $$('[data-i18n]').forEach((element) => {
   if (activeView === "matrix") applyMatrixLanguage();
   if (activeView === "pools") refreshGlobalDividendSettlementStatus();
   if (activeView === "rewards") {
-    if (chainData && rewardFilter !== "lock") renderRewards(chainData);
+    if (rewardFilter === "founder-benefit") renderFounderBenefit();
+    else if (chainData && rewardFilter !== "lock") renderRewards(chainData);
     else if (chainData && rewardFilter === "lock") renderLockRewardsLanguage();
     else if (!chainData) text("#reward-records", NAV_TRANSLATIONS["rewards.records.connect"][currentLanguage]);
   }
+  if ($("#founder-funding-dialog")?.open) renderFounderFunding();
   applyFounderDialogLanguage();
-  if ($("#app-dialog")?.open && $("#vesting-history")) {
-    text("#dialog-title", NAV_TRANSLATIONS["rewards.lock.history"][currentLanguage]);
-    updateLockVestingCountdowns();
-  }
   if (activeHelpDialog === "explore") showExploreRulesDialog();
   if (activeHelpDialog === "gameplay") showGameplayGuideDialog();
   if (activeHelpDialog === "allocation") showAllocationDialog();
@@ -935,6 +983,22 @@ let pendingPageRefresh = false;
 let pendingPageRefreshForce = false;
 let selectedTier = 1;
 let rewardFilter = "all";
+let founderBenefitSnapshot = null;
+let founderBenefitMessage = "";
+let founderBenefitLoading = false;
+let founderBenefitClaiming = false;
+let founderBenefitRequest = 0;
+let founderBenefitPendingHash = "";
+const founderBenefitPendingMemory = new Map();
+let founderFundingBusy = false;
+let founderFundingSnapshot = null;
+let founderFundingPreview = null;
+let founderFundingStatusKey = "checking";
+let founderFundingStatusValues = {};
+let founderFundingRequest = 0;
+let founderFundingBlocked = false;
+let founderFundingHash = "";
+const founderFundingPendingMemory = new Map();
 const matrixNodeCache = new Map();
 const matrixNodeRequests = new Map();
 const matrixLayerRequests = new Map();
@@ -1145,6 +1209,11 @@ function setWalletButton() {
 
 function clearWalletData() {
   chainData = null;
+  founderBenefitSnapshot = null;
+  founderBenefitMessage = "";
+  founderBenefitPendingHash = "";
+  founderBenefitLoading = false;
+  founderBenefitRequest++;
   chainDataAccount = "";
   pageDataCache.clear();
   matrixCacheScope = "";
@@ -1180,6 +1249,7 @@ function clearWalletData() {
   resetLockOrderState();
   const records = $("#reward-records");
   if (records) records.textContent = NAV_TRANSLATIONS["rewards.records.connect"][currentLanguage];
+  if (activeView === "rewards" && rewardFilter === "founder-benefit") renderFounderBenefit();
   renderPools(null);
   text("#reinvest-next-label", NAV_TRANSLATIONS["home.runtime.reinvestConnect"][currentLanguage]);
   text("#reinvest-next-cost", "—");
@@ -1267,7 +1337,7 @@ async function refreshTaxData() {
     if (!block) throw new Error("读取节点未返回最新区块。");
     const currentFounderDay = BigInt(Math.floor(block.timestamp / 86400));
     const currentEpoch = BigInt(Math.floor((block.timestamp + 8 * 60 * 60) / (12 * 60 * 60)));
-    const vault = configuredLegacyTaxVault(readProvider);
+    const vault = configuredVault(readProvider);
     const [prizeAddress, rewardsAddress, pendingTax] = await Promise.all([
       vault.prizePool(), vault.rewardDistributor(), vault.totalPendingTax()
     ]);
@@ -2301,430 +2371,13 @@ function renderLockRewards() {
   const t = (key) => NAV_TRANSLATIONS[key][currentLanguage];
   container.innerHTML = `<div class="lock-scan-toolbar">
       <p class="dialog-text">${t("rewards.lock.toolbar")}</p>
-      <div class="lock-scan-buttons"><button class="button button-ghost" type="button" data-action="lock-refresh">${t("rewards.lock.refresh")}</button><button class="button button-ghost" type="button" data-action="lock-history" data-i18n="rewards.lock.history">${t("rewards.lock.history")}</button></div>
+      <div class="lock-scan-buttons"><button class="button button-ghost" type="button" data-action="lock-refresh">${t("rewards.lock.refresh")}</button></div>
     </div>
     <div id="lock-buyback-progress" class="lock-buyback-progress"></div>
     <small id="lock-scan-status" class="lock-scan-status">${t("rewards.lock.scanReady")}</small>
     <div id="lock-batch-list"></div>
     <div class="lock-pagination"><button class="button button-ghost" type="button" data-action="lock-page-prev" disabled>${t("rewards.lock.previous")}</button><span id="lock-page-label">${t("rewards.lock.pageLoading")}</span><button class="button button-ghost" type="button" data-action="lock-page-next" disabled>${t("rewards.lock.earlier")}</button></div>`;
   loadLockOrderPage();
-}
-
-let pastRewardClaimPending = false;
-const pastRewardUnconfirmedWallets = new Set();
-
-function formatPastRewardAmount(amount, decimals, places, unit) {
-  const scale = 10n ** BigInt(decimals);
-  const factor = 10n ** BigInt(places);
-  const render = (value) => `${value / factor}.${String(value % factor).padStart(places, "0")} ${unit}`;
-  const scaled = amount * factor;
-  if (amount > 0n && scaled < scale) return `< ${render(1n)}`;
-  return render((scaled + scale / 2n) / scale);
-}
-
-async function showPastRewards() {
-  const dialog = $("#app-dialog");
-  const content = $("#dialog-content");
-  if (!dialog || !content) return;
-  const wallet = account;
-  const walletKey = wallet.toLowerCase();
-  const en = currentLanguage === "en";
-  const tr = (zh, english) => en ? english : zh;
-  text("#dialog-title", tr("过往奖励", "Past Rewards"));
-  const panel = document.createElement("section");
-  panel.id = "past-rewards";
-  const info = document.createElement("p");
-  info.className = "dialog-text";
-  const status = document.createElement("p");
-  status.setAttribute("role", "status");
-  const list = document.createElement("div");
-  panel.append(info, status, list);
-  content.replaceChildren(panel);
-  if (!dialog.open) dialog.showModal();
-  if (!wallet || !provider) {
-    info.textContent = tr("连接原钱包后即可查询并领取过往奖励。", "Connect the original wallet to view and claim past rewards.");
-    return;
-  }
-  info.textContent = tr("这里只显示过往可领余额，不计入当前奖励。领取须由本人钱包确认，Gas 另计。",
-    "Only past claimable balances are shown here. Claims require wallet confirmation and gas.");
-  const current = () => dialog.open && panel.isConnected && wallet === account;
-  const vault = new ethers.Contract(VESTING_HISTORY.vault, [
-    ...VAULT_ABI,
-    "function pendingWorldPrize(address,uint256,uint256) view returns(uint256)",
-    "function pendingWorldPrizeToken(address,uint256,uint256) view returns(uint256)",
-    "function claimFailedGlobalDividendRefund() returns(uint256)"
-  ], readProvider);
-  const bundle = {
-    rewards: new ethers.Contract("0xD02852F9925F3a95Bf82E2D942728185f99eca15", [
-      ...SETTLEMENT_REWARDS_ABI, "function claimableFounder(address,uint256) view returns(uint256)"
-    ], readProvider),
-    pool: new ethers.Contract("0x647Ef00485602A559cC95c578a2Bd82c7021Fa38", SETTLEMENT_POOL_ABI, readProvider),
-    buyback: new ethers.Contract("0x228Bd9F08ADB96615767C0030eD02Ea997342a48", [
-      "function failedGlobalDividendRefundBNB(address) view returns(uint256)"
-    ], readProvider),
-    token: new ethers.Contract(CONFIG.token, ["function decimals() view returns(uint8)"], readProvider)
-  };
-  const multicall = new ethers.Contract("0xcA11bde05977b3631167028862bE2a173976CA11", [
-    "function aggregate3((address target,bool allowFailure,bytes callData)[]) payable returns((bool success,bytes returnData)[])"
-  ], readProvider);
-  async function read(calls, blockTag) {
-    const values = [];
-    for (let i = 0; i < calls.length; i += 100) {
-      const chunk = calls.slice(i, i + 100);
-      const results = await multicall.aggregate3.staticCall(chunk.map(([contract, method, ...args]) =>
-        [contract.target, false, contract.interface.encodeFunctionData(method, args)]), { blockTag });
-      values.push(...results.map((result, j) => {
-        const [contract, method] = chunk[j];
-        return contract.interface.decodeFunctionResult(method, result.returnData);
-      }));
-    }
-    return values;
-  }
-
-  async function load(message = "") {
-    status.textContent = tr("正在查询过往奖励…", "Loading past rewards…");
-    list.replaceChildren();
-    try {
-      const block = await readProvider.getBlock("latest");
-      if (!block) throw new Error("missing block");
-      const [[bnbEpoch], [tokenEpoch], [founderDay], [decimals]] = await read([
-        [bundle.pool, "nextEpochToSettle"], [bundle.pool, "nextTokenEpochToSettle"],
-        [bundle.rewards, "nextFounderDayToSettle"], [bundle.token, "decimals"]
-      ], block.number);
-      const items = [
-        [tr("直推与公排", "Direct & Matrix"), "claimDirectAndMatrixRewards", [], [vault, "rewardBalances", wallet]],
-        [tr("团队奖励", "Team Rewards"), "claimTeamRewards", [], [vault, "teamRewardBalance", wallet]],
-        [tr("羊群分红", "Sheep Herd Dividend"), "claimGlobalDividend", [], [vault, "globalDividendBalance", wallet], true],
-        [tr("羊群退款", "Dividend Refund"), "claimFailedGlobalDividendRefund", [],
-          [bundle.buyback, "failedGlobalDividendRefundBNB", wallet]]
-      ];
-      for (let day = 20796n; day < founderDay; day++) {
-        const date = new Date(Number(day) * 86400000).toISOString().slice(0, 10);
-        items.push([tr(`联创奖励 · ${date}`, `Founder Reward · ${date}`), "claimFounderReward", [day],
-          [bundle.rewards, "claimableFounder", wallet, day]]);
-      }
-      for (const [end, isToken] of [[bnbEpoch, false], [tokenEpoch, true]]) {
-        for (let epoch = 41593n; epoch <= end; epoch++) {
-          for (const id of [5, 6, 7]) {
-            items.push([tr(`三羊礼池 LV${id} · ${epoch} 期`, `Gift Pool LV${id} · Period ${epoch}`),
-              isToken ? "claimWorldPrizeToken" : "claimWorldPrize", [id, epoch],
-              [vault, isToken ? "pendingWorldPrizeToken" : "pendingWorldPrize", wallet, id, epoch], isToken]);
-          }
-        }
-      }
-      const values = await read(items.map(item => item[3]), block.number);
-      if (!current()) return;
-      for (const [i, [label, method, args, , isToken]] of items.entries()) {
-        const amount = values[i].reduce((total, value) => total + value, 0n);
-        if (amount === 0n) continue;
-        const units = (n) => isToken
-          ? formatPastRewardAmount(n, decimals, 2, "羊礼")
-          : formatPastRewardAmount(n, 18, 4, "BNB");
-        const row = document.createElement("div");
-        row.className = "reward-record";
-        const title = document.createElement("span");
-        title.className = "dialog-text";
-        title.textContent = label;
-        if (i === 0) {
-          const [direct, matrix] = values[i];
-          title.append(document.createElement("br"),
-            tr(`直推 ${units(direct)} · 公排 ${units(matrix)}`, `Direct ${units(direct)} · Matrix ${units(matrix)}`));
-        }
-        const right = document.createElement("div");
-        right.className = "record-amount";
-        const claim = document.createElement("button");
-        claim.type = "button";
-        claim.className = "button button-gold record-claim-button";
-        claim.textContent = tr("领取", "Claim");
-        claim.disabled = pastRewardClaimPending || pastRewardUnconfirmedWallets.has(walletKey);
-        claim.addEventListener("click", () => void claimReward(method, args));
-        right.append(units(amount), claim);
-        row.append(title, right);
-        list.append(row);
-      }
-      status.textContent = pastRewardUnconfirmedWallets.has(walletKey)
-        ? tr("请先在钱包核对上笔交易，确认后刷新页面。", "Check your last transaction in your wallet before refreshing.")
-        : message || (list.children.length
-        ? tr(`查询区块：${block.number}`, `Snapshot block: ${block.number}`)
-        : tr("这个钱包暂无可领取的过往奖励。", "No past rewards are claimable for this wallet."));
-    } catch {
-      if (current()) status.textContent = tr("查询失败，请关闭后重试。", "Could not load rewards. Close and retry.");
-    }
-  }
-
-  async function claimReward(method, args) {
-    if (!current() || pastRewardClaimPending || pastRewardUnconfirmedWallets.has(walletKey)) return;
-    pastRewardClaimPending = true;
-    const buttons = [...list.querySelectorAll("button")];
-    buttons.forEach(button => { button.disabled = true; });
-    let sending = false;
-    let uncertain = false;
-    let success = false;
-    try {
-      const walletProvider = provider;
-      if ((await walletProvider.getNetwork()).chainId !== CONFIG.chainId) {
-        status.textContent = tr("请切换到 BSC 主网。", "Switch to BSC mainnet.");
-        return;
-      }
-      const signer = await walletProvider.getSigner();
-      if ((await signer.getAddress()).toLowerCase() !== wallet.toLowerCase()) {
-        status.textContent = tr("钱包已切换，请重新打开。", "Account changed. Reopen to continue.");
-        return;
-      }
-      const claim = vault.connect(signer)[method];
-      if (await claim.staticCall(...args) === 0n) throw new Error("nothing to claim");
-      if (!current() || provider !== walletProvider) return;
-      status.textContent = tr("请在钱包确认领取。", "Confirm the claim in your wallet.");
-      sending = true;
-      const tx = await claim(...args);
-      status.textContent = tr(`已提交，等待确认：${tx.hash}`, `Submitted. Waiting for confirmation: ${tx.hash}`);
-      const receipt = await tx.wait();
-      if (receipt?.status !== 1) throw Object.assign(new Error("claim not confirmed"), { receipt });
-      success = true;
-    } catch (error) {
-      const cancelled = error?.code === 4001 || error?.code === "ACTION_REJECTED";
-      uncertain = sending && !cancelled && error?.receipt?.status !== 0;
-      if (uncertain) pastRewardUnconfirmedWallets.add(walletKey);
-      status.textContent = uncertain
-        ? tr("交易结果未确认，请先在钱包核对，不要重复领取。", "Check your wallet before submitting again.")
-        : cancelled
-          ? tr("已取消领取。", "Claim cancelled.")
-          : tr("未能领取，余额可能已变化，请重新查询。", "Claim failed. Reopen to check the current balance.");
-    } finally {
-      pastRewardClaimPending = false;
-      if (current() && success) await load(tr("领取成功，已刷新余额。", "Claim confirmed. Balances refreshed."));
-      else if (current() && !uncertain) buttons.forEach(button => { button.disabled = false; });
-    }
-  }
-  await load();
-}
-
-function showVestingHistory() {
-  if (!account || !chainData) return;
-  const dialog = $("#app-dialog");
-  const content = $("#dialog-content");
-  if (!dialog || !content) return;
-  const wallet = account;
-  const { tokenDecimals, tokenSymbol } = chainData;
-  const t = (key) => NAV_TRANSLATIONS[key][currentLanguage];
-  const ui = (tag, key, values) => {
-    const node = document.createElement(tag);
-    if (values) {
-      node.dataset.runtimeI18n = key;
-      node.dataset.runtimeValues = JSON.stringify(values);
-    } else {
-      node.dataset.i18n = key;
-    }
-    node.textContent = values ? runtimeTranslation(key, values) : t(key);
-    return node;
-  };
-  const button = (key, click) => {
-    const node = ui("button", key);
-    node.type = "button";
-    node.className = "button button-ghost";
-    node.addEventListener("click", click);
-    return node;
-  };
-
-  text("#dialog-title", t("rewards.lock.history"));
-  const panel = document.createElement("section");
-  panel.id = "vesting-history";
-  const note = ui("p", "rewards.lock.historyNote");
-  note.className = "dialog-text";
-  const controls = document.createElement("div");
-  controls.className = "lock-scan-buttons";
-  const list = document.createElement("div");
-  list.className = "vesting-history-list";
-  list.setAttribute("aria-live", "polite");
-  const feedback = document.createElement("p");
-  feedback.className = "vesting-history-feedback";
-  feedback.setAttribute("role", "status");
-  const pagination = document.createElement("div");
-  pagination.className = "lock-pagination";
-  controls.append(button("rewards.lock.refresh", () => void load(page)));
-  panel.append(note, controls, feedback, list, pagination);
-  content.replaceChildren(panel);
-  if (!dialog.open) dialog.showModal();
-
-  const manager = new ethers.Contract(VESTING_HISTORY.manager, [
-    "function userOrderPage(address,uint256,uint256) view returns (uint256 total,uint256[] orderIds)"
-  ], readProvider);
-  const vault = new ethers.Contract(VESTING_HISTORY.vault, VESTING_HISTORY_ABI, readProvider);
-  const isCurrent = () => dialog.open && panel.isConnected && account === wallet;
-  const token = (value) => formatToken(value, tokenDecimals, tokenSymbol);
-  let page = 0n;
-  let loading = false;
-  let claimPending = false;
-  let confirmationUnknown = false;
-
-  const report = (key, values) => feedback.replaceChildren(ui("span", key, values));
-
-  async function claim(id) {
-    if (!isCurrent() || loading || claimPending || confirmationUnknown || lockClaimInProgress) return;
-    if (id <= 0n || id >= VESTING_HISTORY.firstCurrentOrder) return;
-    claimPending = lockClaimInProgress = true;
-    const claimButtons = [...list.querySelectorAll("button:not(:disabled)")];
-    claimButtons.forEach((item) => { item.disabled = true; });
-    let submitted = false;
-    let refresh = false;
-    try {
-      const walletProvider = provider;
-      if (!walletProvider) throw new Error("wallet_required");
-      if ((await walletProvider.getNetwork()).chainId !== CONFIG.chainId) {
-        report("claim.shared.wrongNetwork");
-        return;
-      }
-      const signer = await walletProvider.getSigner();
-      if (!isCurrent() || provider !== walletProvider ||
-          (await signer.getAddress()).toLowerCase() !== wallet.toLowerCase()) {
-        report("claim.shared.accountChanged");
-        return;
-      }
-      const writer = vault.connect(signer);
-      const status = await writer.buybackOrderStatus(id);
-      if (status.user.toLowerCase() !== wallet.toLowerCase() || status.claimableAmount === 0n) {
-        report("rewards.lock.claimInvalid");
-        refresh = true;
-        return;
-      }
-      if (!isCurrent() || provider !== walletProvider) return;
-      report("rewards.lock.claimPrompt", { id: String(id), amount: token(status.claimableAmount) });
-      const tx = await writer.claimVestedTokens(id);
-      submitted = true;
-      report("rewards.lock.historyWaiting");
-      const receipt = await tx.wait();
-      if (receipt?.status !== 1) {
-        if (receipt?.status === 0) report("rewards.lock.claimFailed");
-        else {
-          confirmationUnknown = true;
-          report("rewards.lock.historyCheckTx");
-        }
-        return;
-      }
-      report("rewards.lock.claimSuccess", { id: String(id) });
-      refresh = true;
-    } catch (error) {
-      if (submitted && error?.receipt?.status !== 0) {
-        confirmationUnknown = true;
-        report("rewards.lock.historyCheckTx");
-      } else {
-        report(error?.code === 4001 || error?.code === "ACTION_REJECTED"
-          ? "rewards.lock.claimCancelled" : "rewards.lock.claimFailed");
-      }
-    } finally {
-      claimPending = lockClaimInProgress = false;
-      if (refresh && isCurrent()) await load(page);
-      else if (!confirmationUnknown) claimButtons.forEach((item) => { item.disabled = false; });
-    }
-  }
-
-  async function load(requestedPage) {
-    if (loading || claimPending || !isCurrent()) return;
-    loading = true;
-    controls.firstElementChild.disabled = true;
-    pagination.replaceChildren();
-    list.replaceChildren(ui("p", "rewards.lock.pageLoading"));
-    try {
-      const { total } = await manager.userOrderPage(wallet, 0, 1);
-      // Wallet order IDs are ascending; exclude IDs beyond the migration boundary.
-      let count = total;
-      if (count > 0n) {
-        const { orderIds } = await manager.userOrderPage(wallet, count - 1n, 1);
-        if (orderIds[0] >= VESTING_HISTORY.firstCurrentOrder) {
-          let low = 0n;
-          while (low < count) {
-            const mid = (low + count) / 2n;
-            const result = await manager.userOrderPage(wallet, mid, 1);
-            if (result.orderIds[0] < VESTING_HISTORY.firstCurrentOrder) low = mid + 1n;
-            else count = mid;
-          }
-        }
-      }
-      if (!isCurrent()) return;
-      if (count === 0n) {
-        page = 0n;
-        list.replaceChildren(ui("p", "rewards.lock.empty"));
-        return;
-      }
-      const size = BigInt(LOCK_PAGE_SIZE);
-      const pages = (count + size - 1n) / size;
-      page = requestedPage < pages ? requestedPage : pages - 1n;
-      const end = count - page * size;
-      const length = end < size ? end : size;
-      const { orderIds } = await manager.userOrderPage(wallet, end - length, length);
-      const rows = await Promise.all([...orderIds].reverse().map(async (id) => {
-        if (id >= VESTING_HISTORY.firstCurrentOrder) return null;
-        try {
-          const status = await vault.buybackOrderStatus(id);
-          return status.user.toLowerCase() === wallet.toLowerCase() ? { id, status } : null;
-        } catch {
-          return { id };
-        }
-      }));
-      if (!isCurrent()) return;
-      list.replaceChildren();
-      for (const row of rows.filter(Boolean)) {
-        const record = document.createElement("div");
-        record.className = "vesting-history-card";
-        const title = ui("span", "rewards.lock.orderTitle", { id: String(row.id) });
-        title.className = "vesting-history-title";
-        record.append(title);
-        if (!row.status) {
-          record.append(ui("small", "rewards.lock.readFailed"));
-        } else {
-          const status = row.status;
-          const details = document.createElement("div");
-          details.className = "vesting-history-amounts";
-          for (const [key, value, highlight] of [
-            ["rewards.lock.historyBought", status.tokenAmount],
-            ["rewards.lock.claimed", status.claimedAmount],
-            ["rewards.lock.historyClaimable", status.claimableAmount, true]
-          ]) {
-            const field = document.createElement("div");
-            if (highlight) field.className = "vesting-history-claimable";
-            const quantity = document.createElement("strong");
-            quantity.textContent = token(value);
-            field.append(ui("small", key), quantity);
-            details.append(field);
-          }
-          const actions = document.createElement("div");
-          actions.className = "vesting-history-actions";
-          const boughtAt = Number(status.boughtAt);
-          if (Number(status.status) === 2 && boughtAt > 0) {
-            const countdown = document.createElement("small");
-            countdown.dataset.lockReleaseStart = String(boughtAt + LOCK_DURATION_SECONDS + 1);
-            countdown.dataset.lockReleaseEnd = String(boughtAt + LOCK_DURATION_SECONDS + RELEASE_DURATION_SECONDS);
-            actions.append(countdown);
-          } else {
-            actions.append(ui("small", "rewards.lock.awaitBuyback"));
-          }
-          const claimButton = button(status.claimableAmount > 0n ? "rewards.lock.historyClaim" : "rewards.lock.notClaimable",
-            () => void claim(row.id));
-          claimButton.className = "button button-gold";
-          claimButton.disabled = status.claimableAmount === 0n || confirmationUnknown;
-          actions.append(claimButton);
-          record.append(details, actions);
-        }
-        list.append(record);
-      }
-      if (!list.children.length) list.append(ui("p", "rewards.lock.emptyPage"));
-      const prev = button("rewards.lock.previous", () => void load(page - 1n));
-      const next = button("rewards.lock.earlier", () => void load(page + 1n));
-      prev.disabled = page === 0n;
-      next.disabled = page + 1n >= pages;
-      pagination.append(prev, ui("span", "rewards.lock.pageLabel", {
-        page: String(page + 1n), pages: String(pages), total: String(count)
-      }), next);
-      updateLockVestingCountdowns();
-    } catch {
-      if (isCurrent()) list.replaceChildren(ui("p", "rewards.lock.queryFailed"));
-    } finally {
-      loading = false;
-      controls.firstElementChild.disabled = false;
-    }
-  }
-
-  void load(0n);
 }
 
 function renderLockRewardsLanguage() {
@@ -2876,9 +2529,428 @@ async function claimLockOrder(orderId) {
   }
 }
 
+function founderBenefitStorageKey(wallet) {
+  return `founder-benefit-${CONFIG.chainId}-${CONFIG.founderTokenPool.toLowerCase()}-${wallet.toLowerCase()}`;
+}
+
+function renderFounderBenefit() {
+  const container = $("#reward-records");
+  if (!container || rewardFilter !== "founder-benefit") return;
+  const t = key => NAV_TRANSLATIONS[key][currentLanguage];
+  const snapshot = founderBenefitSnapshot;
+  const status = founderBenefitLoading ? "loading"
+    : founderBenefitClaiming || founderBenefitPendingHash ? "pending"
+      : founderBenefitMessage || (!account ? "connect" : snapshot?.status || "notConfigured");
+  container.innerHTML = `<section class="founder-benefit">
+    <h3>${t("rewards.filter.founderBenefit")}</h3>
+    <p class="founder-benefit-description">${t("benefit.description")}</p>
+    <div class="founder-benefit-grid">
+      <div><span>${t("benefit.balance")}</span><strong id="benefit-balance">—</strong></div>
+      <div><span>${t("benefit.remaining")}</span><strong id="benefit-remaining">—</strong></div>
+      <div><span>${t("benefit.qualification")}</span><strong id="benefit-qualification">—</strong></div>
+    </div>
+    <p class="founder-benefit-status" id="benefit-status" role="status"></p>
+    <div class="founder-benefit-actions">
+      <button class="button button-ghost" type="button" data-action="founder-benefit-refresh">${t("benefit.refresh")}</button>
+      <button class="button button-gold" type="button" data-action="claim-founder-benefit" disabled>${t("benefit.claim")}</button>
+      <button class="button button-ghost" type="button" data-action="founder-fund-open" disabled>${t("benefitFund.title")}</button>
+    </div>
+  </section>`;
+  if (snapshot) {
+    text("#benefit-balance", formatToken(snapshot.fundedBalance, snapshot.decimals, snapshot.symbol));
+    text("#benefit-remaining", `${snapshot.maxClaims - snapshot.claimsPaid} / ${snapshot.maxClaims}`);
+    text("#benefit-qualification", t(snapshot.qualified ? "benefit.qualified" : "benefit.notQualified"));
+  }
+  text("#benefit-status", t(`benefit.${status}`));
+  if (founderBenefitPendingHash) $("#benefit-status")?.setAttribute("title", founderBenefitPendingHash);
+  const claim = $("[data-action='claim-founder-benefit']");
+  if (claim) claim.disabled = !account || !snapshot || snapshot.status !== "ready" ||
+    Boolean(founderBenefitMessage || founderBenefitLoading || founderBenefitClaiming || founderBenefitPendingHash);
+  const refresh = $("[data-action='founder-benefit-refresh']");
+  if (refresh) refresh.disabled = founderBenefitLoading || founderBenefitClaiming;
+  const fund = $("[data-action='founder-fund-open']");
+  if (fund) fund.disabled = !account || !snapshot || founderBenefitLoading || founderBenefitClaiming || founderFundingBusy;
+}
+
+async function checkFounderBenefitReceipt(wallet, hash) {
+  const receipt = await readProvider.getTransactionReceipt(hash);
+  if (!receipt) return "pending";
+  if (receipt.status === 0) return "failed";
+  if (receipt.status !== 1) return "pending";
+  const iface = new ethers.Interface(FOUNDER_BENEFIT_ABI);
+  for (const log of receipt.logs) {
+    if (log.address.toLowerCase() !== CONFIG.founderTokenPool.toLowerCase()) continue;
+    try {
+      const event = iface.parseLog(log);
+      if (event?.name === "Claimed" && event.args.founder.toLowerCase() === wallet.toLowerCase() &&
+          event.args.amount === 500000n * 10n ** 18n) return "confirmed";
+    } catch {}
+  }
+  return "pending";
+}
+
+async function refreshFounderBenefit() {
+  const request = ++founderBenefitRequest;
+  const wallet = account;
+  founderBenefitSnapshot = null;
+  founderBenefitMessage = "";
+  founderBenefitPendingHash = "";
+  if (!wallet || !provider) {
+    founderBenefitLoading = false;
+    renderFounderBenefit();
+    return;
+  }
+  founderBenefitLoading = true;
+  renderFounderBenefit();
+  try {
+    if ((await provider.getNetwork()).chainId !== CONFIG.chainId) throw new Error("wrongNetwork");
+    const snapshot = await readFounderBenefit(ethers, readProvider, CONFIG, wallet);
+    const storageKey = founderBenefitStorageKey(wallet);
+    let hash = founderBenefitPendingMemory.get(storageKey);
+    try {
+      hash ||= localStorage.getItem(storageKey);
+    } catch {
+      if (!hash) throw new Error("storage");
+    }
+    let result = "";
+    if (hash) {
+      if (!ethers.isHexString(hash, 32)) throw new Error("storage");
+      result = await checkFounderBenefitReceipt(wallet, hash);
+      if (result === "confirmed" && !snapshot.claimed) result = "pending";
+      if (result !== "pending") {
+        try { localStorage.removeItem(storageKey); } catch { throw new Error("storage"); }
+        founderBenefitPendingMemory.delete(storageKey);
+        hash = "";
+      }
+    }
+    if (request !== founderBenefitRequest || wallet !== account) return;
+    founderBenefitSnapshot = snapshot;
+    founderBenefitPendingHash = hash || "";
+    if (result === "confirmed" || result === "failed") notify(NAV_TRANSLATIONS[`benefit.${result}`][currentLanguage]);
+  } catch (error) {
+    console.warn("联创福利读取失败。", error);
+    if (request !== founderBenefitRequest || wallet !== account) return;
+    founderBenefitMessage = NAV_TRANSLATIONS[`benefit.${error.message}`] ? error.message : "readFailed";
+  } finally {
+    if (request === founderBenefitRequest) {
+      founderBenefitLoading = false;
+      renderFounderBenefit();
+    }
+  }
+}
+
+async function claimFounderBenefit() {
+  if (founderBenefitClaiming || founderBenefitLoading || founderBenefitPendingHash ||
+      founderBenefitMessage || founderBenefitSnapshot?.status !== "ready") return;
+  const wallet = account;
+  founderBenefitClaiming = true;
+  renderFounderBenefit();
+  let submitted = false;
+  try {
+    const storageKey = founderBenefitStorageKey(wallet);
+    try {
+      localStorage.setItem(`${storageKey}-check`, "1");
+      localStorage.removeItem(`${storageKey}-check`);
+      if (localStorage.getItem(storageKey) || founderBenefitPendingMemory.has(storageKey)) throw new Error("pending");
+    } catch (error) {
+      throw new Error(error.message === "pending" ? "pending" : "storage");
+    }
+    if (!provider || (await provider.getNetwork()).chainId !== CONFIG.chainId) throw new Error("wrongNetwork");
+    const signer = await provider.getSigner();
+    if ((await signer.getAddress()).toLowerCase() !== wallet.toLowerCase() || account !== wallet) throw new Error("connect");
+    const snapshot = await readFounderBenefit(ethers, readProvider, CONFIG, wallet);
+    if (snapshot.status !== "ready") throw new Error(snapshot.status);
+    const pool = new ethers.Contract(CONFIG.founderTokenPool, FOUNDER_BENEFIT_ABI, signer);
+    await pool.claim.staticCall();
+    if (account !== wallet || (await signer.getAddress()).toLowerCase() !== wallet.toLowerCase() ||
+        (await provider.getNetwork()).chainId !== CONFIG.chainId) throw new Error("wrongNetwork");
+    const transaction = await pool.claim();
+    submitted = true;
+    founderBenefitPendingMemory.set(storageKey, transaction.hash);
+    if (account === wallet) founderBenefitPendingHash = transaction.hash;
+    try {
+      localStorage.setItem(storageKey, transaction.hash);
+    } catch {
+      if (account === wallet) founderBenefitMessage = "storage";
+      notify(NAV_TRANSLATIONS["benefit.storage"][currentLanguage] + ` ${transaction.hash}`);
+      return;
+    }
+    renderFounderBenefit();
+    await transaction.wait();
+  } catch (error) {
+    const key = error?.code === 4001 || error?.code === "ACTION_REJECTED" ? "cancelled"
+      : NAV_TRANSLATIONS[`benefit.${error.message}`] ? error.message : submitted ? "pending" : "readFailed";
+    notify(NAV_TRANSLATIONS[`benefit.${key}`][currentLanguage]);
+  } finally {
+    founderBenefitClaiming = false;
+    if (account === wallet && founderBenefitMessage !== "storage") await refreshFounderBenefit();
+    else if (account !== wallet && activeView === "rewards" && rewardFilter === "founder-benefit") await refreshFounderBenefit();
+    else renderFounderBenefit();
+  }
+}
+
+function founderFundingKey(wallet) {
+  return `founder-funding-${CONFIG.chainId}-${CONFIG.founderTokenPool.toLowerCase()}-${CONFIG.token.toLowerCase()}-${wallet.toLowerCase()}`;
+}
+
+function founderFundingText(key, values = {}) {
+  const translations = NAV_TRANSLATIONS[`benefitFund.${key}`] || NAV_TRANSLATIONS[`benefit.${key}`];
+  let result = translations?.[currentLanguage] || NAV_TRANSLATIONS["benefitFund.readFailed"][currentLanguage];
+  for (const [name, value] of Object.entries(values)) result = result.replace(`{${name}}`, value);
+  return result;
+}
+
+function founderFundingAmount(amount, symbol) {
+  return `${ethers.formatUnits(amount, 18)} ${symbol}`;
+}
+
+function setFounderFundingStatus(key, values = {}, hash = "") {
+  founderFundingStatusKey = key;
+  founderFundingStatusValues = values;
+  if (hash) founderFundingHash = hash;
+  renderFounderFunding();
+}
+
+function renderFounderFunding() {
+  const dialog = $("#founder-funding-dialog");
+  if (!dialog?.open) return;
+  const input = $("#founder-fund-amount");
+  const snapshot = founderFundingSnapshot;
+  const context = snapshot
+    ? founderFundingText("context", {
+      balance: founderFundingAmount(snapshot.walletBalance, snapshot.symbol),
+      remaining: founderFundingAmount(snapshot.remainingFunding, snapshot.symbol)
+    }) : "—";
+  text("#founder-fund-context", context);
+  text("#founder-fund-status", founderFundingText(founderFundingStatusKey, founderFundingStatusValues));
+  const link = $("#founder-fund-transaction");
+  if (link) {
+    link.hidden = !ethers.isHexString(founderFundingHash, 32);
+    if (!link.hidden) link.href = `https://bscscan.com/tx/${founderFundingHash}`;
+  }
+  let valid = false;
+  try { valid = parseFounderFundingAmount(ethers, input?.value || "") > 0n; } catch {}
+  if (input) input.disabled = founderFundingBusy || founderFundingBlocked;
+  const next = $("[data-action='founder-fund-next']");
+  if (next) {
+    next.disabled = founderFundingBusy || founderFundingBlocked || !snapshot || !account || !valid;
+    next.textContent = founderFundingText(founderFundingPreview ? "confirm" : "next");
+  }
+  const check = $("[data-action='founder-fund-check']");
+  if (check) check.disabled = founderFundingBusy;
+  $$("[data-action='founder-fund-close']").forEach(button => { button.disabled = founderFundingBusy; });
+}
+
+async function assertFounderFundingWallet(wallet) {
+  if (!window.ethereum || !provider) throw new Error("accountChanged");
+  const [chain, accounts] = await Promise.all([
+    window.ethereum.request({ method: "eth_chainId" }),
+    window.ethereum.request({ method: "eth_accounts" })
+  ]);
+  if (BigInt(chain) !== CONFIG.chainId || !accounts?.[0] ||
+      accounts[0].toLowerCase() !== wallet.toLowerCase() || account !== wallet) {
+    throw new Error("accountChanged");
+  }
+}
+
+function readFounderFundingJournal(wallet) {
+  const key = founderFundingKey(wallet);
+  try {
+    if (founderFundingPendingMemory.has(key)) return founderFundingPendingMemory.get(key);
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    throw new Error("storage");
+  }
+}
+
+function writeFounderFundingJournal(wallet, record) {
+  const key = founderFundingKey(wallet);
+  try {
+    localStorage.setItem(key, JSON.stringify(record));
+    founderFundingPendingMemory.set(key, record);
+  } catch {
+    throw new Error("storage");
+  }
+}
+
+function clearFounderFundingJournal(wallet) {
+  const key = founderFundingKey(wallet);
+  try { localStorage.removeItem(key); } catch { throw new Error("storage"); }
+  founderFundingPendingMemory.delete(key);
+}
+
+async function refreshFounderFunding() {
+  const request = ++founderFundingRequest;
+  const wallet = account;
+  founderFundingSnapshot = null;
+  founderFundingPreview = null;
+  founderFundingBlocked = true;
+  founderFundingHash = "";
+  setFounderFundingStatus("checking");
+  if (!wallet || !provider) {
+    setFounderFundingStatus("connect");
+    return;
+  }
+  try {
+    await assertFounderFundingWallet(wallet);
+    const journal = readFounderFundingJournal(wallet);
+    let receipt = null;
+    let credited = null;
+    if (journal) {
+      if (!["approval", "funding"].includes(journal.stage) ||
+          !/^[0-9]+$/.test(journal.amount || "") ||
+          !ethers.isHexString(journal.hash, 32)) {
+        if (request === founderFundingRequest && account === wallet) setFounderFundingStatus("unknown");
+        return;
+      }
+      founderFundingHash = journal.hash;
+      receipt = await provider.getTransactionReceipt(journal.hash);
+      if (!receipt) {
+        if (request === founderFundingRequest && account === wallet) setFounderFundingStatus("pending", {}, journal.hash);
+        return;
+      }
+      if (!receipt.from || receipt.from.toLowerCase() !== wallet.toLowerCase() ||
+          !receipt.to || receipt.to.toLowerCase() !== (journal.stage === "approval" ? CONFIG.token : CONFIG.founderTokenPool).toLowerCase() ||
+          ![0, 1].includes(receipt.status)) throw new Error("review");
+      const transaction = await provider.getTransaction(journal.hash);
+      if (!transaction) throw new Error("pending");
+      verifyFounderFundingTransaction(ethers, transaction, CONFIG, wallet, journal);
+      if (receipt.status === 1 && journal.stage === "funding") {
+        credited = verifyFounderFundingReceipt(ethers, receipt, CONFIG, wallet, BigInt(journal.amount));
+      }
+    }
+    const snapshot = await readFounderFunding(ethers, provider, CONFIG, wallet, receipt?.blockNumber || 0);
+    await assertFounderFundingWallet(wallet);
+    if (request !== founderFundingRequest || account !== wallet) return;
+    if (journal) clearFounderFundingJournal(wallet);
+    founderFundingSnapshot = snapshot;
+    founderFundingBlocked = false;
+    if (receipt?.status === 0) setFounderFundingStatus("failed");
+    else if (credited !== null) {
+      setFounderFundingStatus("success", { amount: founderFundingAmount(credited, snapshot.symbol) });
+      refreshFounderBenefit();
+    } else if (journal?.stage === "approval") setFounderFundingStatus(
+      snapshot.allowance >= BigInt(journal.amount) ? "approvalReady" : "approvalInsufficient"
+    );
+    else setFounderFundingStatus("next");
+  } catch (error) {
+    console.warn("联创福利池注资状态读取失败。", error);
+    if (request === founderFundingRequest && account === wallet) {
+      const key = NAV_TRANSLATIONS[`benefitFund.${error.message}`] || NAV_TRANSLATIONS[`benefit.${error.message}`]
+        ? error.message : "readFailed";
+      setFounderFundingStatus(key);
+    }
+  }
+}
+
+async function openFounderFunding() {
+  if (!account || !founderBenefitSnapshot || founderFundingBusy) return;
+  const dialog = $("#founder-funding-dialog");
+  if (!dialog || dialog.open) return;
+  $("#founder-fund-amount").value = "";
+  text("#founder-fund-error", "");
+  dialog.showModal();
+  await refreshFounderFunding();
+}
+
+async function sendFounderFundingTransaction(wallet, stage, amount, submit) {
+  const journal = { stage, amount: amount.toString(), hash: "" };
+  writeFounderFundingJournal(wallet, journal);
+  let transaction;
+  try {
+    transaction = await submit();
+  } catch (error) {
+    if (error?.code === 4001 || error?.code === "ACTION_REJECTED") clearFounderFundingJournal(wallet);
+    throw error;
+  }
+  journal.hash = transaction.hash;
+  founderFundingPendingMemory.set(founderFundingKey(wallet), journal);
+  founderFundingHash = transaction.hash;
+  writeFounderFundingJournal(wallet, journal);
+  setFounderFundingStatus("pending", {}, transaction.hash);
+  let timer;
+  try {
+    await Promise.race([
+      transaction.wait(1),
+      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("pending")), 90000); })
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function proceedFounderFunding() {
+  if (founderFundingBusy || founderFundingBlocked || !founderFundingSnapshot || !account) return;
+  const wallet = account;
+  let amount;
+  try {
+    amount = parseFounderFundingAmount(ethers, $("#founder-fund-amount").value);
+    text("#founder-fund-error", "");
+  } catch {
+    text("#founder-fund-error", founderFundingText("invalidAmount"));
+    return;
+  }
+  founderFundingBusy = true;
+  setFounderFundingStatus("checking");
+  let journalWritten = false;
+  try {
+    await assertFounderFundingWallet(wallet);
+    if (readFounderFundingJournal(wallet)) throw new Error("pending");
+    const snapshot = await readFounderFunding(ethers, provider, CONFIG, wallet);
+    if (snapshot.walletBalance < amount) throw new Error("insufficientBalance");
+    if (amount > snapshot.remainingFunding) throw new Error("capExceeded");
+    const signer = await provider.getSigner(wallet);
+    if ((await signer.getAddress()).toLowerCase() !== wallet.toLowerCase()) throw new Error("accountChanged");
+    const token = new ethers.Contract(CONFIG.token, FOUNDER_FUND_TOKEN_ABI, signer);
+    const pool = new ethers.Contract(CONFIG.founderTokenPool, FOUNDER_BENEFIT_ABI, signer);
+    if (snapshot.allowance < amount) {
+      founderFundingPreview = null;
+      if (!(await token.approve.staticCall(CONFIG.founderTokenPool, amount))) throw new Error("readFailed");
+      await assertFounderFundingWallet(wallet);
+      setFounderFundingStatus("approvalWallet");
+      journalWritten = true;
+      await sendFounderFundingTransaction(wallet, "approval", amount, () => token.approve(CONFIG.founderTokenPool, amount));
+      return;
+    }
+    const received = await pool.fund.staticCall(amount);
+    if (received <= 0n || received > snapshot.remainingFunding) throw new Error("readFailed");
+    const preview = founderFundingPreview;
+    if (!preview || preview.wallet !== wallet || preview.amount !== amount || preview.received !== received) {
+      founderFundingPreview = { wallet, amount, received };
+      setFounderFundingStatus("preview", {
+        requested: founderFundingAmount(amount, snapshot.symbol), received: founderFundingAmount(received, snapshot.symbol)
+      });
+      return;
+    }
+    await assertFounderFundingWallet(wallet);
+    setFounderFundingStatus("fundingWallet");
+    journalWritten = true;
+    await sendFounderFundingTransaction(wallet, "funding", amount, () => pool.fund(amount));
+  } catch (error) {
+    const rejected = error?.code === 4001 || error?.code === "ACTION_REJECTED";
+    const key = rejected ? "cancelled" : NAV_TRANSLATIONS[`benefitFund.${error.message}`] ? error.message : journalWritten ? "unknown" : "readFailed";
+    founderFundingBlocked = journalWritten && !rejected;
+    founderFundingPreview = null;
+    setFounderFundingStatus(key);
+  } finally {
+    founderFundingBusy = false;
+    if (journalWritten && account === wallet) {
+      const result = founderFundingStatusKey;
+      await refreshFounderFunding();
+      if (result === "cancelled" && !founderFundingBlocked) setFounderFundingStatus("cancelled");
+    } else if (account !== wallet && $("#founder-funding-dialog")?.open) await refreshFounderFunding();
+    else renderFounderFunding();
+  }
+}
+
 function renderRewards(data) {
   const container = $("#reward-records");
   if (!container) return;
+  if (rewardFilter === "founder-benefit") {
+    renderFounderBenefit();
+    return;
+  }
   if (rewardFilter === "lock") {
     renderLockRewards(data);
     return;
@@ -3148,7 +3220,7 @@ function showTaxProcessDialog() {
   text("#dialog-title", t("tax.dialog.title"));
   const content = $("#dialog-content");
   if (!content) return notify(currentLanguage === "en" ? "Could not open the tax distribution dialog." : "无法打开税收分配确认窗口。");
-  content.innerHTML = `<p class="dialog-text">${t("tax.dialog.target")}<code>${CONFIG.legacyTaxVault}</code></p>
+  content.innerHTML = `<p class="dialog-text">${t("tax.dialog.target")}<code>${CONFIG.vault}</code></p>
     <p class="dialog-text">${t("tax.dialog.batchLimit").replace("{count}", batches.length)}</p>
     <p class="dialog-text">${lines}<br><strong>${t("tax.dialog.total").replace("{amount}", formatBNB(total))}</strong></p>
     <p class="dialog-text">${t("tax.dialog.split")}</p>
@@ -3156,6 +3228,19 @@ function showTaxProcessDialog() {
     <button class="button button-gold" id="tax-process-confirm" type="button" data-action="tax-process-confirm"><span class="button-spinner" aria-hidden="true" hidden></span><span id="tax-process-label">${t("tax.dialog.confirm")}</span></button>`;
   const dialog = $("#app-dialog");
   if (dialog && !dialog.open) dialog.showModal();
+}
+
+function readTaxDistributionOutcome(receipt, vaultAddress, vaultInterface) {
+  if (!receipt || Number(receipt.status) !== 1 || !Array.isArray(receipt.logs)) return null;
+  const outcomes = [];
+  for (const log of receipt.logs) {
+    if (log.address?.toLowerCase() !== vaultAddress.toLowerCase()) continue;
+    try {
+      const parsed = vaultInterface.parseLog(log);
+      if (parsed?.name === "TaxRevenueBatchProcessed") outcomes.push(parsed.args);
+    } catch {}
+  }
+  return outcomes.length === 1 ? outcomes[0] : null;
 }
 
 async function processPendingTaxRevenue() {
@@ -3179,14 +3264,14 @@ async function processPendingTaxRevenue() {
     if (network.chainId !== CONFIG.chainId) throw new Error("请在钱包中手动切换到 BSC 主网。");
     const signer = await provider.getSigner();
     if ((await signer.getAddress()).toLowerCase() !== account.toLowerCase()) throw new Error("钱包账户已变化，请重新连接。");
-    const vault = configuredLegacyTaxVault(signer);
+    const vault = configuredVault(signer);
     const batchLimit = Number(await vault.MAX_TAX_REVENUE_BATCH_SIZE());
     const selected = batches.slice(0, batchLimit);
     const currentAmounts = await Promise.all(selected.map((batch) =>
       vault.pendingTaxByFounderDay(batch.epoch, batch.day)
     ));
     if (currentAmounts.some((amount, index) => amount === 0n || amount !== selected[index].amount)) {
-      await refreshLegacyTaxAfterChange();
+      await refreshTaxAfterChange();
       throw new Error("部分税收批次金额已变化，数据已刷新，请重新确认。");
     }
 
@@ -3199,7 +3284,7 @@ async function processPendingTaxRevenue() {
       preview = await vault.processTaxRevenueBatch.staticCall(epochs, founderDays);
     } catch (preflightError) {
       const detail = taxProcessErrorMessage(preflightError);
-      await refreshLegacyTaxAfterChange();
+      await refreshTaxAfterChange();
       throw new Error(`链上预检未通过：${detail}。尚未打开钱包，也未发送交易。`);
     }
     const expectedProcessed = BigInt(preview.processedCount ?? preview[0]);
@@ -3222,23 +3307,34 @@ async function processPendingTaxRevenue() {
     setRuntimeTranslation(label, "tax.status.waitingChain");
     setLoading(true, NAV_TRANSLATIONS["tax.status.waitingChain"][currentLanguage]);
     const receipt = await transaction.wait();
-    let outcome;
-    for (const log of receipt.logs) {
-      try {
-        const parsed = vault.interface.parseLog(log);
-        if (parsed?.name === "TaxRevenueBatchProcessed") { outcome = parsed.args; break; }
-      } catch {}
+    if (!receipt || Number(receipt.status) !== 1) {
+      throw new Error(currentLanguage === "en"
+        ? "Transaction confirmation could not be verified. Check the transaction before retrying."
+        : "无法确认交易是否成功，请先检查交易记录，再决定是否重试。");
     }
-    const processed = outcome ? BigInt(outcome.processedCount) : expectedProcessed;
-    const failed = outcome ? BigInt(outcome.failedCount) : expectedFailed;
-    const amount = outcome ? BigInt(outcome.totalAmount) : previewTotal;
-    const resultMessage = currentLanguage === "en"
-      ? `Confirmed: ${processed} batches distributed, ${failed} failed items isolated, total ${formatBNB(amount)}.`
-      : `分配已确认：成功 ${processed} 批，${failed} 批失败并已隔离，实际分配 ${formatBNB(amount)}。`;
+    const outcome = readTaxDistributionOutcome(receipt, CONFIG.vault, vault.interface);
+    let resultMessage;
+    if (outcome) {
+      const processed = BigInt(outcome.processedCount);
+      const failed = BigInt(outcome.failedCount);
+      const amount = BigInt(outcome.totalAmount);
+      resultMessage = currentLanguage === "en"
+        ? `Confirmed: ${processed} batches distributed, ${failed} failed items isolated, total ${formatBNB(amount)}.`
+        : `分配已确认：成功 ${processed} 批，${failed} 批失败并已隔离，实际分配 ${formatBNB(amount)}。`;
+      if (outcome.remainingPending != null) {
+        resultMessage += currentLanguage === "en"
+          ? ` Remaining pending tax: ${formatBNB(outcome.remainingPending)}.`
+          : `剩余待处理税收：${formatBNB(outcome.remainingPending)}。`;
+      }
+    } else {
+      resultMessage = currentLanguage === "en"
+        ? `Transaction confirmed, but the actual distribution could not be verified. Refresh tax data and check transaction ${shortHash}.`
+        : `交易已确认，但无法核实实际分配结果。请刷新税收并查看交易 ${shortHash}。`;
+    }
     text("#tax-process-status", resultMessage);
     $("#app-dialog")?.close();
     notify(resultMessage);
-    await refreshLegacyTaxAfterChange();
+    await refreshTaxAfterChange();
   } catch (error) {
     const message = error?.code === 4001 || error?.code === "ACTION_REJECTED"
       ? "你已在钱包中取消本次分配。"
@@ -3254,7 +3350,7 @@ async function processPendingTaxRevenue() {
   }
 }
 
-async function refreshLegacyTaxAfterChange() {
+async function refreshTaxAfterChange() {
   if (chainData?.treasury) chainData.treasury = { readable: false };
   pageDataCache.clear();
   await refreshChainData();
@@ -3470,7 +3566,9 @@ function renderInviteDynamicText(data = chainData) {
     if (data && activeView !== "invite") return;
     text("#invite-code", currentLanguage === "en" ? "Connect wallet to load your invite link" : "连接钱包后读取邀请码");
     text("#invite-direct-lv3", "—");
-    text("#invite-founder-status", currentLanguage === "en" ? "Connect wallet to view" : "连接钱包查看");
+    text("#invite-founder-status", account
+      ? (currentLanguage === "en" ? "Unable to confirm" : "暂无法确认")
+      : (currentLanguage === "en" ? "Connect wallet to view" : "连接钱包查看"));
     text("#invite-founder-progress", currentLanguage === "en"
       ? "5 direct LV5 referrals · 10 BNB team volume"
       : "5 名 LV5 直推 · 团队业绩 10 BNB");
@@ -3487,10 +3585,23 @@ function renderInviteDynamicText(data = chainData) {
   text("#invite-direct-lv3", currentLanguage === "en"
     ? `${data.directLv3Plus} ${Number(data.directLv3Plus) === 1 ? "person" : "people"}`
     : `${data.directLv3Plus} 人`);
-  text("#invite-founder-status", data.founder.qualified
-    ? (currentLanguage === "en" ? "Qualified" : "已达标")
-    : (currentLanguage === "en" ? "In progress" : "进行中"));
-  text("#invite-founder-progress", currentLanguage === "en" ? "See details below" : "详细进度见下方");
+  let founderStatus;
+  let founderProgress;
+  if (data.founderEligible === true) {
+    founderStatus = currentLanguage === "en" ? "Founder qualified" : "已拥有联创资格";
+    founderProgress = currentLanguage === "en" ? "Performance progress is for reference" : "业绩进度仅供参考";
+  } else if (data.founderEligible === false && !data.founder.qualified) {
+    founderStatus = currentLanguage === "en" ? "Not yet qualified" : "暂未获得";
+    founderProgress = currentLanguage === "en" ? "See qualification progress below" : "获得资格的业绩进度见下方";
+  } else if (data.founderEligible === false) {
+    founderStatus = currentLanguage === "en" ? "Qualification needs verification" : "资格待核实";
+    founderProgress = currentLanguage === "en" ? "Performance met; eligibility not confirmed" : "业绩已达标，链上资格尚未确认";
+  } else {
+    founderStatus = currentLanguage === "en" ? "Unable to confirm" : "暂无法确认";
+    founderProgress = currentLanguage === "en" ? "Check eligibility or refresh later" : "请核对资格或稍后刷新";
+  }
+  text("#invite-founder-status", founderStatus);
+  text("#invite-founder-progress", founderProgress);
   text("#invite-team-claimable", formatBNB(data.teamBNB));
   text("#founder-direct", `${data.founder.lv5Directs} / 5`);
   text("#founder-volume", `${formatBNB(data.founder.teamVolume)} / 10 BNB`);
@@ -3516,6 +3627,7 @@ function navigate(view, updateHash = true) {
     readRequestId++;
     refreshChainData(false);
   }
+  if (changed && view === "rewards" && rewardFilter === "founder-benefit") refreshFounderBenefit();
   text("#current-page", currentLanguage === "en" ? TITLES_EN[view] : TITLES[view]);
   if (updateHash) history.replaceState(null, "", `#${view}`);
   window.scrollTo({ top: 0, behavior: "instant" });
@@ -3586,8 +3698,8 @@ function showGameplayGuideDialog() {
     <section class="gameplay-allocation">
       <div class="quota-section-heading"><h3>${t("dialog.gameplay.order.title")}</h3><small>${t("dialog.gameplay.order.total")}</small></div>
       <div class="gameplay-allocation-grid">
-        <span><b>30%</b>${t("dialog.gameplay.order.matrix")}</span><span><b>20%</b>${t("dialog.gameplay.order.dividend")}</span>
-        <span><b>15%</b>${t("dialog.gameplay.order.pool")}</span><span><b>10%</b>${t("dialog.gameplay.order.direct")}</span>
+        <span><b>10%</b>${t("dialog.gameplay.order.matrix")}</span><span><b>20%</b>${t("dialog.gameplay.order.dividend")}</span>
+        <span><b>25%</b>${t("dialog.gameplay.order.pool")}</span><span><b>20%</b>${t("dialog.gameplay.order.direct")}</span>
         <span><b>10%</b>${t("dialog.gameplay.order.team")}</span><span><b>10%</b>${t("dialog.gameplay.order.vesting")}</span>
         <span><b>5%</b>${t("dialog.gameplay.order.burn")}</span>
       </div>
@@ -3595,8 +3707,8 @@ function showGameplayGuideDialog() {
     <section class="gameplay-allocation gameplay-tax-allocation">
       <div class="quota-section-heading"><h3>${t("dialog.gameplay.tax.title")}</h3><small>${t("dialog.gameplay.tax.reserve")}</small></div>
       <div class="gameplay-allocation-grid">
-        <span><b>50%</b>${t("dialog.gameplay.tax.world")}</span><span><b>20%</b>${t("dialog.gameplay.tax.founder")}</span>
-        <span><b>20%</b>${t("dialog.gameplay.tax.buyback")}</span><span><b>10%</b>${t("dialog.gameplay.tax.marketing")}</span>
+        <span><b>50%</b>${t("dialog.gameplay.tax.liquidity")}</span><span><b>25%</b>${t("dialog.gameplay.tax.world")}</span>
+        <span><b>15%</b>${t("dialog.gameplay.tax.founder")}</span><span><b>10%</b>${t("dialog.gameplay.tax.robotGas")}</span>
       </div>
       <small class="quota-table-note">${t("dialog.gameplay.tax.note")}</small>
     </section>
@@ -3613,10 +3725,10 @@ function showAllocationDialog() {
   const content = $("#dialog-content");
   if (!content) return notify("无法打开资金去向说明。");
   const routes = [
-    ["dialog.allocation.matrix", 30, "dialog.allocation.matrixNote"],
+    ["dialog.allocation.matrix", 10, "dialog.allocation.matrixNote"],
     ["dialog.allocation.dividend", 20, "dialog.allocation.dividendNote"],
-    ["dialog.allocation.pool", 15, "dialog.allocation.poolNote"],
-    ["dialog.allocation.direct", 10, "dialog.allocation.directNote"],
+    ["dialog.allocation.pool", 25, "dialog.allocation.poolNote"],
+    ["dialog.allocation.direct", 20, "dialog.allocation.directNote"],
     ["dialog.allocation.team", 10, "dialog.allocation.teamNote"],
     ["dialog.allocation.vesting", 10, "dialog.allocation.vestingNote"],
     ["dialog.allocation.burn", 5, "dialog.allocation.burnNote"]
@@ -4504,6 +4616,14 @@ function bindUI() {
   });
   $(".wallet-button")?.addEventListener("click", connectWallet);
   $("#refresh-chain")?.addEventListener("click", handleManualRefresh);
+  $("#founder-fund-amount")?.addEventListener("input", () => {
+    founderFundingPreview = null;
+    text("#founder-fund-error", "");
+    setFounderFundingStatus("next");
+  });
+  $("#founder-funding-dialog")?.addEventListener("cancel", (event) => {
+    if (founderFundingBusy) event.preventDefault();
+  });
 
   document.addEventListener("click", (event) => {
     if (event.detail > 0 && Date.now() < matrixMapSuppressClickUntil) {
@@ -4543,16 +4663,6 @@ function bindUI() {
       return;
     }
 
-    if (button.dataset.action === "lock-history") {
-      showVestingHistory();
-      return;
-    }
-
-    if (button.dataset.action === "reward-history") {
-      void showPastRewards();
-      return;
-    }
-
     if (button.dataset.action === "lock-page-prev") {
       if (!lockLoadInProgress) {
         lockPage = Math.max(0, lockPage - 1);
@@ -4574,12 +4684,45 @@ function bindUI() {
       return;
     }
 
+    if (button.dataset.action === "founder-benefit-refresh") {
+      refreshFounderBenefit();
+      return;
+    }
+
+    if (button.dataset.action === "founder-fund-open") {
+      openFounderFunding();
+      return;
+    }
+
+    if (button.dataset.action === "founder-fund-close") {
+      if (!founderFundingBusy) $("#founder-funding-dialog")?.close();
+      return;
+    }
+
+    if (button.dataset.action === "founder-fund-check") {
+      if (!founderFundingBusy) refreshFounderFunding();
+      return;
+    }
+
+    if (button.dataset.action === "founder-fund-next") {
+      proceedFounderFunding();
+      return;
+    }
+
+    if (button.dataset.action === "claim-founder-benefit") {
+      claimFounderBenefit();
+      return;
+    }
+
     if (button.dataset.filter) {
       rewardFilter = button.dataset.filter;
       $$("[data-filter]").forEach((item) => {
         item.classList.toggle("active", item === button);
       });
-      if (chainData) renderRewards(chainData);
+      if (rewardFilter === "founder-benefit") {
+        renderFounderBenefit();
+        refreshFounderBenefit();
+      } else if (chainData) renderRewards(chainData);
       return;
     }
 
@@ -4826,10 +4969,6 @@ function configuredVault(signer) {
   return new ethers.Contract(CONFIG.vault, VAULT_ABI, signer);
 }
 
-function configuredLegacyTaxVault(runner) {
-  return new ethers.Contract(CONFIG.legacyTaxVault, VAULT_ABI, runner);
-}
-
 async function connectWallet() {
   if (!window.ethereum) {
     notify(NAV_TRANSLATIONS["global.wallet.noProvider"][currentLanguage]);
@@ -4842,8 +4981,10 @@ async function connectWallet() {
     provider = new ethers.BrowserProvider(window.ethereum);
     setWalletButton();
 
-    if (account) await refreshChainData();
-    else clearWalletData();
+    if (account) {
+      await refreshChainData();
+      if (activeView === "rewards" && rewardFilter === "founder-benefit") await refreshFounderBenefit();
+    } else clearWalletData();
   } catch (error) {
     notify(error?.shortMessage || error?.message || NAV_TRANSLATIONS["global.wallet.connectFailed"][currentLanguage]);
   }
@@ -4940,11 +5081,24 @@ async function loadSecondaryPageData(view, vault, manager, token, block) {
     };
   }
   if (view === "invite") {
-    const [inviteCode, directLv3Plus, founder, teamBNB] = await Promise.all([
-      vault.inviteCode(account), manager.directLv3PlusCount(account),
-      vault.founderStatus(account, founderDay), vault.teamRewardBalance(account)
+    const wallet = account;
+    const options = { blockTag: block.number };
+    const eligibility = (async () => {
+      try {
+        const rewardsAddress = await vault.rewardDistributor(options);
+        const rewards = new ethers.Contract(rewardsAddress, FOUNDER_ELIGIBILITY_ABI, readProvider);
+        return await rewards.founderEligibleAtDay(wallet, founderDay, options);
+      } catch (error) {
+        console.warn("联创资格读取失败。", error);
+        return null;
+      }
+    })();
+    const [inviteCode, directLv3Plus, founder, teamBNB, founderEligible] = await Promise.all([
+      vault.inviteCode(wallet, options), manager.directLv3PlusCount(wallet, options),
+      vault.founderStatus(wallet, founderDay, options), vault.teamRewardBalance(wallet, options),
+      eligibility
     ]);
-    return { ...base, inviteCode, directLv3Plus, founder, teamBNB };
+    return { ...base, inviteCode, directLv3Plus, founder, teamBNB, founderEligible };
   }
   return base;
 }
@@ -5072,6 +5226,10 @@ async function refreshChainData(force = true) {
   const refresh = $("#refresh-chain");
   setPageLoading(true, requestedView);
   if (refresh) refresh.disabled = true;
+  if (requestedView === "invite") {
+    text("#invite-founder-status", currentLanguage === "en" ? "Checking…" : "正在核实…");
+    text("#invite-founder-progress", currentLanguage === "en" ? "Reading on-chain eligibility" : "正在读取链上资格");
+  }
   setStatus("正在读取 BSC 主网数据…");
 
   try {
@@ -5158,7 +5316,7 @@ async function refreshChainData(force = true) {
     const settlement = { readable: false };
     let treasury = { readable: false };
     try {
-      const pendingTax = await configuredLegacyTaxVault(readProvider).totalPendingTax();
+      const pendingTax = await vault.totalPendingTax();
       const previousTreasury = chainData?.treasury;
       treasury = {
         readable: true, pendingTax,
@@ -5202,7 +5360,13 @@ async function refreshChainData(force = true) {
     if (requestId === readRequestId) {
       console.error(error);
       if (requestedView === "overview") clearWalletData();
-      else pageDataCache.delete(cacheKey);
+      else {
+        pageDataCache.delete(cacheKey);
+        if (requestedView === "invite") {
+          if (chainData) chainData.founderEligible = null;
+          renderInviteDynamicText(chainData);
+        }
+      }
       setStatus(error?.shortMessage || error?.message || "读取失败，请刷新重试。", true);
     }
   } finally {
@@ -5229,18 +5393,30 @@ function resetForDisconnectedWallet() {
 }
 
 function onAccountsChanged(accounts) {
+  founderBenefitRequest++;
+  founderFundingRequest++;
+  founderFundingSnapshot = null;
+  founderFundingPreview = null;
+  founderFundingBlocked = true;
+  founderBenefitSnapshot = null;
+  founderBenefitMessage = "";
+  founderBenefitPendingHash = "";
   clearTimeout(manualRefreshTimer);
   manualRefreshTimer = null;
   manualRefreshCooldownUntil = 0;
-  if ($("#vesting-history") || $("#past-rewards")) $("#app-dialog")?.close();
   account = accounts[0] || "";
   if (!account) {
+    if ($("#founder-funding-dialog")?.open && !founderFundingBusy) setFounderFundingStatus("connect");
     resetForDisconnectedWallet();
     return;
   }
   provider = new ethers.BrowserProvider(window.ethereum);
   setWalletButton();
-  refreshChainData();
+  const wallet = account;
+  if ($("#founder-funding-dialog")?.open && !founderFundingBusy) refreshFounderFunding();
+  refreshChainData().then(() => {
+    if (account === wallet && activeView === "rewards" && rewardFilter === "founder-benefit") refreshFounderBenefit();
+  });
 }
 
 function initialize() {
