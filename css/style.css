@@ -4789,6 +4789,10 @@ body {
 #view-overview .tax-allocation-heading { align-items:center; margin-bottom:16px; }
 #view-overview .tax-allocation-heading .section-kicker { color:#f2c85e; font-size:11px; font-weight:750; letter-spacing:.16em; }
 #view-overview .tax-allocation-heading h2 { color:#fff0b4; font-size:21px; font-weight:750; }
+#view-overview .tax-route-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
+@media(max-width:620px) {
+  #view-overview .tax-route-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
 #view-overview .tax-route-card {
   min-height:72px; border-color:#386182; border-left:3px solid #e4b848;
   background:linear-gradient(135deg,#142e4b,#0a1b32);
@@ -5357,15 +5361,26 @@ dialog { color:#e7eef8; background:linear-gradient(145deg,#0b1d38,#061329 72%,#0
 #view-rewards .reward-summary .silver-feature strong { color:#ffe49a; text-shadow:0 0 16px #e9b74530; }
 #view-rewards .reward-feature .micro { color:#c8d5e3; line-height:1.7; }
 #view-rewards .page-actions { flex-wrap:wrap; }
-#past-rewards .reward-record { gap:12px; flex-wrap:wrap; }
-#past-rewards .record-amount { min-width:0; max-width:100%; overflow-wrap:anywhere; }
-#past-rewards [role="status"] { overflow-wrap:anywhere; }
 #view-rewards .page-actions .button-ghost { color:#ffe49a; border-color:#98733a; background:linear-gradient(180deg,#193451,#0a1b32); }
 #view-rewards .filter-tabs { border-bottom-color:#31506c; }
 #view-rewards .filter-tabs button { color:#c4d0de; }
 #view-rewards .filter-tabs button:hover { color:#fff0bb; }
 #view-rewards .filter-tabs button.active { color:#ffe078; border-bottom-color:#f0c65e; text-shadow:0 0 10px #f0c65e35; }
 #view-rewards #reward-records { border-color:#315878; background:linear-gradient(145deg,#0a1b34f2,#050e20f7 68%,#071329f5); }
+#view-rewards .founder-benefit h3 { color:#ffe49a; margin:0 0 8px; }
+.founder-benefit-description { color:#bdcad8; line-height:1.7; margin:0 0 18px; }
+.founder-benefit-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+.founder-benefit-grid > div { padding:16px; border:1px solid #315575; border-radius:10px; background:#102743; min-width:0; }
+.founder-benefit-grid span { display:block; color:#bdcad8; font-size:13px; }
+.founder-benefit-grid strong { display:block; color:#ffe49a; font-size:20px; margin-top:8px; overflow-wrap:anywhere; }
+.founder-benefit-status { color:#d7e3f1; margin:18px 0; line-height:1.6; }
+.founder-benefit-actions { display:flex; flex-wrap:wrap; gap:12px; }
+@media(max-width:620px) {
+  .founder-benefit-grid { grid-template-columns:1fr; gap:8px; }
+  .founder-benefit-grid > div { padding:12px; }
+  .founder-benefit-grid strong { font-size:17px; }
+  .founder-benefit-actions .button { flex:1; }
+}
 #view-rewards .reward-record { color:#e6edf5; border-bottom-color:#29445f; background:transparent; }
 #view-rewards .record-icon { color:#f0cf75; border-color:#866b37; background:linear-gradient(145deg,#17314d,#0a1b32); }
 #view-rewards .record-title { color:#f2f4f7; }
@@ -5697,7 +5712,7 @@ dialog { color:#e7eef8; background:linear-gradient(145deg,#0b1d38,#061329 72%,#0
 }
 
 .pool-source-actions { display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
-#pool-funding-dialog {
+#pool-funding-dialog,#founder-funding-dialog {
   width:min(560px,calc(100% - 32px)); border-color:#486683;
   background:linear-gradient(145deg,#0e2340,#071427 70%); color:#e5edf5;
 }
@@ -5739,36 +5754,10 @@ dialog { color:#e7eef8; background:linear-gradient(145deg,#0b1d38,#061329 72%,#0
 .pool-funding-link { display:inline-block; margin-bottom:8px; color:#ffe49a; font-size:12px; }
 .pool-funding-actions { margin-top:14px; }
 
-#vesting-history .vesting-history-list { display:grid; gap:10px; margin-top:12px; }
-#vesting-history .vesting-history-card {
-  display:grid; gap:12px; padding:14px; border:1px solid #315575;
-  border-radius:10px; background:#10243b;
-}
-#vesting-history .vesting-history-title { color:#f2f4f7; font-size:14px; font-weight:700; }
-#vesting-history .vesting-history-amounts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
-#vesting-history .vesting-history-amounts > div { display:grid; gap:4px; min-width:0; }
-#vesting-history .vesting-history-amounts small { font-size:12px; }
-#vesting-history .vesting-history-amounts strong {
-  color:#f2f4f7; font-size:14px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere;
-}
-#vesting-history .vesting-history-claimable strong { color:#ffe49a; font-size:16px; }
-#vesting-history .vesting-history-actions {
-  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;
-  border-top:1px solid #315575; padding-top:10px;
-}
-#vesting-history .vesting-history-actions .button { min-height:36px; padding:6px 12px; }
-#vesting-history .vesting-history-feedback { margin:10px 0 0; color:#ffe49a; }
-#vesting-history .vesting-history-feedback:empty { display:none; }
-#vesting-history .lock-pagination { flex-wrap:wrap; margin-top:12px; }
-@media(max-width:480px) {
-  #vesting-history .vesting-history-amounts { grid-template-columns:repeat(2,minmax(0,1fr)); }
-  #vesting-history .vesting-history-claimable { grid-column:1 / -1; }
-}
-
 @media(max-width:620px) {
   .pool-source-actions { align-items:stretch; }
   .pool-source-actions .button { width:100%; }
-  #pool-funding-dialog .dialog-inner { padding:20px; }
+  #pool-funding-dialog .dialog-inner,#founder-funding-dialog .dialog-inner { padding:20px; }
   .pool-funding .dialog-heading h2 { font-size:19px; }
   .pool-funding-presets { grid-template-columns:repeat(3,minmax(0,1fr)); }
   .pool-funding-split span { flex-direction:column; gap:4px; }
