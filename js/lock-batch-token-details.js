@@ -1,7 +1,7 @@
 import { ethers } from "https://cdn.jsdelivr.net/npm/ethers@6.13.4/+esm";
 
 const RPC_URL = "https://rpc.ankr.com/bsc/79933c434b129746bce3bab41e14839cdf840acbf4c1db40b2a3db882cc243c7";
-const VAULT_ADDRESS = "0x19Eb339235B4966FAEeAE36Fb2e1409A6B1AA7c4";
+const VAULT_ADDRESS = "0xb5BaC0346fABF2ceeDA3317fD302b240C1Af126F";
 const VAULT_ABI = [
   "function buybackOrderStatus(uint256 orderId) view returns (address user,uint16 status,uint256 bnbAmount,uint256 tokenAmount,uint256 boughtAt,uint256 claimedAmount,uint256 claimableAmount)"
 ];
@@ -141,7 +141,7 @@ function scheduleRefresh() {
 
 async function initialize() {
   try {
-    const tokenAddress = "0xe8ef58e6a2259b5cc3a544b5cb4a64b5ee4d7777";
+    const tokenAddress = "0x4cc3ce00cfe15e160258008f09f42a647c317777";
     const token = new ethers.Contract(tokenAddress, TOKEN_ABI, provider);
     [tokenDecimals, tokenSymbol] = await Promise.all([
       token.decimals(),
