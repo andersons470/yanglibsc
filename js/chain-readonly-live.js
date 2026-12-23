@@ -4,7 +4,7 @@ import { FOUNDER_BENEFIT_ABI, FOUNDER_FUND_TOKEN_ABI, readFounderBenefit, readFo
 
 const CONFIG = {
   chainId: 56n,
-  readRpc: "https://rpc.ankr.com/bsc/79933c434b129746bce3bab41e14839cdf840acbf4c1db40b2a3db882cc243c7",
+  readRpc: "https://bsc-dataseed.bnbchain.org",
   mainnetContractsConfigured: true,
   orderPurchasesPaused: false,
   vault: "0xb5BaC0346fABF2ceeDA3317fD302b240C1Af126F",
@@ -91,6 +91,7 @@ const MANAGER_ABI = [
   "function userOrderPage(address user,uint256 offset,uint256 limit) view returns (uint256 total,uint256[] orderIds)",
   "function rewardRound(address) view returns (uint256)",
   "function lifetimePaidBNB(address) view returns (uint256)",
+  "function freeGrants(address) view returns (uint256 capacityBasis,uint256 startOrderId,uint256 grantedAt)",
   "function lifetimeRewardEquivalentBNB(address) view returns (uint256)",
   "function lifetimeRewardCapacity(address) view returns (uint256)",
   "function remainingRewardCapacity(address) view returns (uint256)",
@@ -251,7 +252,7 @@ const NAV_TRANSLATIONS = {
   "dialog.quota.level": { zh: "等级", en: "Level" },
   "dialog.quota.cumulative": { zh: "累计投入", en: "Cumulative Investment" },
   "dialog.quota.cap": { zh: "3 倍参考上限", en: "3× Reference Cap" },
-  "dialog.quota.tableNote": { zh: "真实开通与每次复投付款都会累计计入；额度不按轮次重置，以链上终身账本为准。", en: "Real activations and every reinvestment payment count toward the same lifetime total. The allowance does not reset between rounds; the on-chain lifetime ledger is authoritative." },
+  "dialog.quota.tableNote": { zh: "真实开通、复投付款和管理员免费授予额度基数共同计算额度；免费授予不是真实付款。额度不按轮次重置。", en: "Paid activations, reinvestments and administrator-granted allowance basis count toward capacity. A free grant is not a payment. Capacity does not reset between rounds." },
   "dialog.quota.includedTitle": { zh: "计入封顶", en: "Counts Toward the Cap" },
   "dialog.quota.includedBody": { zh: "公排矩阵奖励、全球分红的 BNB 等值、三羊礼池奖励的 BNB 等值。", en: "Matrix rewards, global dividends in BNB equivalent, and gift pool rewards in BNB equivalent." },
   "dialog.quota.excludedTitle": { zh: "不计入封顶", en: "Excluded from the Cap" },
@@ -398,6 +399,7 @@ const NAV_TRANSLATIONS = {
   "home.runtime.capReadFailed": { zh: "封顶状态读取失败，请刷新", en: "Could not load cap status. Refresh to retry." },
   "home.runtime.capReached": { zh: "共享额度已耗尽 · 非可领取余额", en: "Shared allowance exhausted · Not claimable" },
   "home.runtime.levelInvested": { zh: "终身累计投入 {amount}", en: "Lifetime investment {amount}" },
+  "home.runtime.levelFreeGrant": { zh: "真实累计投入 {paid} · 免费授予额度基数 {basis}", en: "Actual investment {paid} · Free-grant allowance basis {basis}" },
   "home.runtime.settlementReady": { zh: "奖励结算队列已追上", en: "Reward settlement queue is caught up" },
   "home.runtime.settlementPending": { zh: "奖励结算队列处理中，不影响升级或复投", en: "Reward settlement is pending; upgrades and reinvestments remain available" },
   "home.runtime.settlementReadFailed": { zh: "结算状态暂不可读，不影响升级或复投", en: "Settlement status is unavailable; upgrades and reinvestments remain available" },
@@ -473,6 +475,7 @@ const NAV_TRANSLATIONS = {
   "purchase.referrerOptional": { zh: "推荐人邀请码（选填，可修改）", en: "Referrer invite code (optional, editable)" },
   "purchase.referrerPlaceholder": { zh: "留空则不绑定推荐人", en: "Leave blank to skip referrer binding" },
   "purchase.referrerBound": { zh: "推荐关系已在首次开通时绑定，本次升级会自动保留，不需要再填邀请码。", en: "Your referrer was bound at first activation and remains unchanged. No code is needed for this upgrade." },
+  "purchase.noReferrer": { zh: "当前没有绑定推荐人，本次升级无需填写邀请码。", en: "No referrer is bound to this account. No invite code is needed for this upgrade." },
   "purchase.amount": { zh: "LV{level} 金额：{amount} BNB", en: "LV{level} amount: {amount} BNB" },
   "purchase.status.ready": { zh: "提交前会重新核对链上等级和金额，再由钱包请求你确认。", en: "On-chain level and amount will be checked again before your wallet asks for confirmation." },
   "purchase.status.invalidCode": { zh: "邀请码请输入 0 到 999999 的整数。", en: "Enter an integer invite code from 0 to 999999." },
@@ -1541,7 +1544,9 @@ function applyOverviewDynamicLanguage(data = chainData) {
   const cap = data.lifetimeRewardCapacity;
   text("#level-metric", level ? `LV${level}` : t("home.runtime.notConnected"));
   text("#level-desc", level
-    ? t("home.runtime.levelInvested").replace("{amount}", formatBNB(data.lifetimePaid))
+    ? data.freeGrantBasis > 0n
+      ? t("home.runtime.levelFreeGrant").replace("{paid}", formatBNB(data.lifetimePaid)).replace("{basis}", formatBNB(data.freeGrantBasis))
+      : t("home.runtime.levelInvested").replace("{amount}", formatBNB(data.lifetimePaid))
     : t("home.runtime.levelStart"));
   text("#remaining-cap-status", data.remainingRewardCapacity === null
     ? t("home.runtime.capReadFailed")
@@ -1597,7 +1602,9 @@ function renderChainData() {
   }
   text("#level-metric", level ? `LV${level}` : "未开通");
   text("#level-desc", level
-    ? `终身累计投入 ${formatBNB(data.lifetimePaid)}`
+    ? data.freeGrantBasis > 0n
+      ? `真实累计投入 ${formatBNB(data.lifetimePaid)} · 免费授予额度基数 ${formatBNB(data.freeGrantBasis)}`
+      : `终身累计投入 ${formatBNB(data.lifetimePaid)}`
     : "从 LV1 开始，逐级解锁");
   const cap = data.lifetimeRewardCapacity;
   text("#remaining-cap-metric", data.remainingRewardCapacity === null ? "读取失败" : formatBNB(data.remainingRewardCapacity));
@@ -4014,6 +4021,8 @@ function showNextLevelPurchaseDialog() {
   const firstPurchase = currentLevel === 0;
   const linkedReferrerCode = firstPurchase ? referralCodeFromLink() : "";
   const nextPrice = ethers.formatEther(chainData.player.nextPrice);
+  const referrerNotice = chainData.player.referrer === ethers.ZeroAddress
+    ? "purchase.noReferrer" : "purchase.referrerBound";
   content.innerHTML = `<p class="dialog-text" data-purchase-i18n="purchase.intro">${NAV_TRANSLATIONS["purchase.intro"][currentLanguage]}</p>
     ${firstPurchase ? linkedReferrerCode
       ? `<div class="referrer-prefill"><span data-purchase-i18n="purchase.referrer">${NAV_TRANSLATIONS["purchase.referrer"][currentLanguage]}</span><strong>${linkedReferrerCode}</strong><button class="text-btn" type="button" data-action="edit-referrer" data-purchase-i18n="purchase.edit">${NAV_TRANSLATIONS["purchase.edit"][currentLanguage]}</button></div>
@@ -4021,7 +4030,7 @@ function showNextLevelPurchaseDialog() {
     <input id="referrer-code" type="text" inputmode="numeric" autocomplete="off" maxlength="6" data-purchase-placeholder="purchase.referrerPlaceholder" placeholder="${NAV_TRANSLATIONS["purchase.referrerPlaceholder"][currentLanguage]}" value="${linkedReferrerCode}"></div>`
       : `<label class="dialog-text" for="referrer-code" data-purchase-i18n="purchase.referrerOptional">${NAV_TRANSLATIONS["purchase.referrerOptional"][currentLanguage]}</label>
     <input id="referrer-code" type="text" inputmode="numeric" autocomplete="off" maxlength="6" data-purchase-placeholder="purchase.referrerPlaceholder" placeholder="${NAV_TRANSLATIONS["purchase.referrerPlaceholder"][currentLanguage]}">`
-      : `<p class="dialog-text" data-purchase-i18n="purchase.referrerBound">${NAV_TRANSLATIONS["purchase.referrerBound"][currentLanguage]}</p>`}
+      : `<p class="dialog-text" data-purchase-i18n="${referrerNotice}">${NAV_TRANSLATIONS[referrerNotice][currentLanguage]}</p>`}
     <p class="dialog-text"><span data-purchase-i18n="purchase.amount" data-purchase-level="${nextLevel}" data-purchase-amount="${nextPrice}">${purchaseTranslation("purchase.amount", { level: nextLevel, amount: nextPrice })}</span></p>
     <p class="dialog-text" id="purchase-status" role="status" data-purchase-i18n="purchase.status.ready" data-purchase-values="{}">${NAV_TRANSLATIONS["purchase.status.ready"][currentLanguage]}</p>
     <button class="button button-gold" id="purchase-confirm" type="button" data-level="${nextLevel}" data-action="purchase-confirm"><span class="button-spinner" aria-hidden="true" hidden></span><span id="purchase-button-label" data-purchase-i18n="purchase.button.continue">${NAV_TRANSLATIONS["purchase.button.continue"][currentLanguage]}</span></button>`;
@@ -5306,12 +5315,13 @@ async function refreshChainData(force = true) {
       readWorldPools(vault, requestedAccount, lastClosedEpoch, block.number)
     ]);
 
-    const [lifetimePaid, lifetimeRewardEquivalent, lifetimeRewardCapacity, remainingRewardCapacity, settlementCaughtUp] = await Promise.all([
+    const [lifetimePaid, lifetimeRewardEquivalent, lifetimeRewardCapacity, remainingRewardCapacity, settlementCaughtUp, freeGrant] = await Promise.all([
       manager.lifetimePaidBNB(requestedAccount),
       manager.lifetimeRewardEquivalentBNB(requestedAccount),
       manager.lifetimeRewardCapacity(requestedAccount),
       manager.remainingRewardCapacity(requestedAccount),
-      vault.rewardSettlementCaughtUp().catch(() => null)
+      vault.rewardSettlementCaughtUp().catch(() => null),
+      manager.freeGrants(requestedAccount).catch(() => null)
     ]);
     const settlement = { readable: false };
     let treasury = { readable: false };
@@ -5344,6 +5354,7 @@ async function refreshChainData(force = true) {
       teamBNB,
       reinvest,
       lifetimePaid,
+      freeGrantBasis: freeGrant?.capacityBasis ?? 0n,
       lifetimeRewardEquivalent,
       lifetimeRewardCapacity,
       remainingRewardCapacity,
